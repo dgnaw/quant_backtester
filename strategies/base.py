@@ -27,6 +27,7 @@ class StrategySignals:
 
 class Strategy(ABC):
     name: str = "base_strategy"
+    version: ClassVar[str] = "1.0.0"
     mode: ClassVar[StrategyMode] = StrategyMode.VECTORIZED
     parameters: ClassVar[tuple[Parameter, ...]] = ()
 

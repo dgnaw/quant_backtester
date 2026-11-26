@@ -4,6 +4,7 @@ from typing import Any
 import pandas as pd
 
 from .time_utils import parse_timeframe_delta
+from quant_backtester.versioning import compute_data_fingerprint
 
 VALID_PRICE_TYPES = {"BID", "ASK", "MID"}
 
@@ -17,6 +18,7 @@ class MarketData:
     price_type: str = "MID"
     timezone: str = "UTC"
     volume_type: str = "tick_volume"
+    data_version: str = "1.0.0"
     extra_metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
@@ -41,6 +43,10 @@ class MarketData:
     @property
     def end_time(self) -> pd.Timestamp:
         return pd.Timestamp(self.data["time"].iloc[-1])
+
+    @property
+    def data_fingerprint(self) -> str:
+        return compute_data_fingerprint(self.data)
 
     def __len__(self) -> int:
         return len(self.data)

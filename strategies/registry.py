@@ -31,6 +31,20 @@ class StrategyRegistry:
         cls._registry.pop(name, None)
 
     @classmethod
+    def has(cls, name: str) -> bool:
+        """Kiểm tra chiến lược đã được đăng ký trong Registry hay chưa."""
+        return name in cls._registry
+
+    @classmethod
+    def get_class(cls, name: str) -> Type[Strategy]:
+        """Trả về class Strategy đã đăng ký mà không khởi tạo instance."""
+        if name not in cls._registry:
+            raise KeyError(
+                f"Chiến lược '{name}' không tồn tại trong Registry. Các chiến lược hiện có: {cls.list_strategies()}"
+            )
+        return cls._registry[name]
+
+    @classmethod
     def get(cls, name: str, **kwargs) -> Strategy:
         if name not in cls._registry:
             raise KeyError(

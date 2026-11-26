@@ -100,25 +100,25 @@ Tài liệu này đóng vai trò là **Kim chỉ nam kiến trúc (Architecture 
 - [x] Có phân tích nhiều điều kiện/regime thị trường.
 - [x] Có kiểm soát multiple testing và overfitting.
 
-### I. Testing và Software Quality (P0) — [0/8]
-- [ ] Unit tests cho từng module.
-- [ ] Integration tests cho toàn bộ lifecycle giao dịch.
-- [ ] Golden tests với dữ liệu nhỏ và kết quả tính tay.
-- [ ] Test gap, SL/TP cùng chạm, thiếu dữ liệu, cuối kỳ.
-- [ ] Property tests cho các invariant tài chính.
-- [ ] Test tính deterministic.
-- [ ] Có coverage report cho phần core.
-- [ ] Có tài liệu API, ví dụ và hướng dẫn phát triển Strategy.
+### I. Testing và Software Quality (P0) — [8/8] Hoàn thành
+- [x] Unit tests cho từng module.
+- [x] Integration tests cho toàn bộ lifecycle giao dịch.
+- [x] Golden tests với dữ liệu nhỏ và kết quả tính tay.
+- [x] Test gap, SL/TP cùng chạm, thiếu dữ liệu, cuối kỳ.
+- [x] Property tests cho các invariant tài chính.
+- [x] Test tính deterministic.
+- [x] Có coverage report cho phần core.
+- [x] Có tài liệu API, ví dụ và hướng dẫn phát triển Strategy.
 
-### J. Extensibility và Production Readiness (P2) — [0/8]
-- [ ] Có thể đăng ký Strategy và Execution Model mới.
-- [ ] Có event hooks cho order, fill, trade và equity.
-- [ ] Logging có cấu trúc và mức độ log.
-- [ ] Có thể serialize config, result và trade log.
-- [ ] Có thể chạy nhiều backtest độc lập song song.
-- [ ] Engine có thể được gọi qua API mà không phụ thuộc UI.
-- [ ] Có version cho Engine, Strategy và dữ liệu.
-- [ ] Không trộn backtest execution với live broker execution.
+### J. Extensibility và Production Readiness (P2) — [8/8] Hoàn thành
+- [x] Có thể đăng ký Strategy và Execution Model mới.
+- [x] Có event hooks cho order, fill, trade và equity.
+- [x] Logging có cấu trúc và mức độ log.
+- [x] Có thể serialize config, result và trade log.
+- [x] Có thể chạy nhiều backtest độc lập song song.
+- [x] Engine có thể được gọi qua API mà không phụ thuộc UI.
+- [x] Có version cho Engine, Strategy và dữ liệu.
+- [x] Không trộn backtest execution với live broker execution.
 
 ---
 

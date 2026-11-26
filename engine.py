@@ -1,9 +1,11 @@
 """Strategy-agnostic event-driven OHLC backtest engine."""
 from __future__ import annotations
 from typing import Any
+import uuid
 import pandas as pd
 
 from .config import EngineConfig, BacktestConfig, PositionMode
+from .data.market_data import MarketData
 from .strategies.base import Strategy, StrategyMode
 from .strategies.context import FillView, StrategyContext
 from .strategies.adapters import frame_to_signals
@@ -11,7 +13,9 @@ from .strategies.translator import SignalTranslator
 from .portfolio.account import Account
 from .portfolio.portfolio import Portfolio
 from .execution.base import ExecutionModel
+from .execution.boundary import assert_backtest_execution_only
 from .execution.immediate import ImmediateExecutionModel
+from .execution.registry import ExecutionModelRegistry
 from .execution.standard import StandardExecutionModel
 from .execution.spread import FixedSpreadModel, SpreadModel, ZeroSpreadModel
 from .execution.fee import BaseFeeModel, CompositeFeeModel, FixedCommissionModel, PercentageFeeModel, ZeroFeeModel
@@ -19,15 +23,261 @@ from .execution.slippage import BaseSlippageModel, FixedSlippageModel, Percentag
 from .execution.order_manager import OrderManager
 from .risk.base import BaseRiskManager, RiskContext
 from .risk.simple import SimpleRiskManager
+from .models.fill import Fill
 from .models.order import ExecutionPhase, Order, OrderIntent, OrderOrigin, OrderSide, OrderStatus, OrderType
 from .models.quote import QuoteBar
 from .models.result import BacktestResult
 from .models.signal import Signal, SignalType
+from .runtime.hooks import (
+    BacktestEventHooks,
+    EquityEventPayload,
+    FillEventPayload,
+    OrderEventPayload,
+    TradeEventPayload,
+)
+from .runtime.logging import StructuredLogger
+from .versioning import build_version_info, compute_data_fingerprint
 from .analytics import (
     build_analytics_result,
     build_buy_and_hold_benchmark,
     calculate_metrics,
 )
+
+
+class _RuntimeEventTracker:
+    """Lightweight observer emitting J2 hooks and J3 structured logs without mutating engine state."""
+
+    def __init__(
+        self,
+        run_id: str,
+        initial_balance: float,
+        hooks: BacktestEventHooks | None,
+        logger: StructuredLogger | None,
+    ) -> None:
+        self.run_id = run_id
+        self.hooks = hooks
+        self.logger = logger
+        self.seen_events_count: int = 0
+        self.seen_trades_count: int = 0
+        self.order_map: dict[str, Order] = {}
+        self.peak_equity: float = float(initial_balance)
+
+    def sync_orders_and_trades(
+        self,
+        order_manager: OrderManager,
+        portfolio: Portfolio,
+        *,
+        fill: Fill | None = None,
+        fill_bar_index: int = 0,
+    ) -> None:
+        for ord_obj in order_manager.orders:
+            self.order_map[ord_obj.order_id] = ord_obj
+
+        new_events = order_manager.events[self.seen_events_count :]
+        self.seen_events_count = len(order_manager.events)
+
+        emitted_filled_for_fill = False
+        for ev in new_events:
+            if ev.event_type == "CREATED":
+                continue
+            ord_obj = self.order_map.get(ev.order_id)
+            if ord_obj is None:
+                continue
+            if fill is not None and ev.order_id == fill.order_id and ev.event_type == "FILLED":
+                emitted_filled_for_fill = True
+
+            if self.hooks is not None and self.hooks.has_order_listeners:
+                self.hooks.emit_order(
+                    OrderEventPayload(
+                        run_id=self.run_id,
+                        event_type=ev.event_type,
+                        order_id=ord_obj.order_id,
+                        symbol=ord_obj.symbol,
+                        side=ord_obj.side.name,
+                        order_type=ord_obj.order_type.value,
+                        status=ev.event_type,
+                        quantity=float(ord_obj.quantity),
+                        units=float(ord_obj.units),
+                        bar_index=int(ev.bar_index),
+                        time=ev.timestamp,
+                        origin=ord_obj.origin.value,
+                        reason=ev.reason or ord_obj.reason,
+                        limit_price=ord_obj.limit_price,
+                        stop_price=ord_obj.stop_price,
+                        metadata=ord_obj.metadata,
+                    )
+                )
+
+            if self.logger is not None:
+                if ev.event_type == "REJECTED":
+                    self.logger.warning(
+                        "ORDER_REJECTED",
+                        f"Order {ord_obj.order_id} rejected: {ev.reason or ord_obj.reject_reason}",
+                        run_id=self.run_id,
+                        order_id=ord_obj.order_id,
+                        symbol=ord_obj.symbol,
+                        side=ord_obj.side.value,
+                        bar_index=int(ev.bar_index),
+                        reason=ev.reason or ord_obj.reject_reason,
+                    )
+                elif ev.event_type == "PENDING":
+                    self.logger.debug(
+                        "ORDER_SUBMITTED",
+                        f"Order {ord_obj.order_id} submitted ({ord_obj.side.value} {ord_obj.quantity} {ord_obj.symbol})",
+                        run_id=self.run_id,
+                        order_id=ord_obj.order_id,
+                        symbol=ord_obj.symbol,
+                        side=ord_obj.side.name,
+                        order_type=ord_obj.order_type.value,
+                        bar_index=int(ev.bar_index),
+                    )
+                elif ev.event_type in ("CANCELLED", "EXPIRED"):
+                    self.logger.debug(
+                        f"ORDER_{ev.event_type}",
+                        f"Order {ord_obj.order_id} {ev.event_type.lower()}: {ev.reason}",
+                        run_id=self.run_id,
+                        order_id=ord_obj.order_id,
+                        symbol=ord_obj.symbol,
+                        bar_index=int(ev.bar_index),
+                        reason=ev.reason,
+                    )
+
+        # Custom ExecutionModels (e.g. ImmediateExecutionModel) mark order.status = FILLED directly
+        if fill is not None and not emitted_filled_for_fill:
+            ord_obj = self.order_map.get(fill.order_id)
+            if ord_obj is not None and self.hooks is not None and self.hooks.has_order_listeners:
+                self.hooks.emit_order(
+                    OrderEventPayload(
+                        run_id=self.run_id,
+                        event_type="FILLED",
+                        order_id=ord_obj.order_id,
+                        symbol=ord_obj.symbol,
+                        side=ord_obj.side.name,
+                        order_type=ord_obj.order_type.value,
+                        status="FILLED",
+                        quantity=float(ord_obj.quantity),
+                        units=float(ord_obj.units),
+                        bar_index=int(fill_bar_index),
+                        time=fill.time,
+                        origin=ord_obj.origin.value,
+                        reason=fill.reason,
+                        limit_price=ord_obj.limit_price,
+                        stop_price=ord_obj.stop_price,
+                        metadata=ord_obj.metadata,
+                    )
+                )
+
+        if fill is not None:
+            if self.hooks is not None and self.hooks.has_fill_listeners:
+                self.hooks.emit_fill(
+                    FillEventPayload(
+                        run_id=self.run_id,
+                        fill_id=fill.fill_id,
+                        order_id=fill.order_id,
+                        symbol=fill.symbol,
+                        side=fill.side.name,
+                        price=float(fill.price),
+                        quantity=float(fill.quantity),
+                        units=float(fill.units),
+                        fee=float(fill.fee),
+                        slippage=float(fill.slippage),
+                        bar_index=int(fill_bar_index),
+                        time=fill.time,
+                        reason=fill.reason,
+                        metadata=fill.metadata,
+                    )
+                )
+            if self.logger is not None:
+                self.logger.info(
+                    "ORDER_FILLED",
+                    f"Fill {fill.fill_id} for {fill.order_id}: {fill.side.value} {fill.quantity} {fill.symbol} @ {fill.price:.5f}",
+                    run_id=self.run_id,
+                    fill_id=fill.fill_id,
+                    order_id=fill.order_id,
+                    symbol=fill.symbol,
+                    side=fill.side.value,
+                    price=float(fill.price),
+                    quantity=float(fill.quantity),
+                    fee=float(fill.fee),
+                    bar_index=int(fill_bar_index),
+                )
+
+        new_trades = portfolio.closed_trades[self.seen_trades_count :]
+        self.seen_trades_count = len(portfolio.closed_trades)
+        for tr in new_trades:
+            if self.hooks is not None and self.hooks.has_trade_listeners:
+                r_mult = tr.get("r_multiple")
+                self.hooks.emit_trade(
+                    TradeEventPayload(
+                        run_id=self.run_id,
+                        trade_id=str(tr["trade_id"]),
+                        position_id=str(tr["position_id"]),
+                        symbol=str(tr["symbol"]),
+                        direction=str(tr["direction"]),
+                        entry_time=pd.Timestamp(tr["entry_time"]),
+                        exit_time=pd.Timestamp(tr["exit_time"]),
+                        entry_price=float(tr["entry_price"]),
+                        exit_price=float(tr["exit_price"]),
+                        quantity=float(tr["quantity"]),
+                        units=float(tr["units"]),
+                        gross_pnl=float(tr["gross_pnl"]),
+                        net_pnl=float(tr["net_pnl"]),
+                        total_fee=float(tr["total_fee"]),
+                        return_pct=float(tr["return_pct"]),
+                        r_multiple=float(r_mult) if r_mult is not None and pd.notna(r_mult) else None,
+                        reason=str(tr["reason"]),
+                    )
+                )
+            if self.logger is not None:
+                self.logger.info(
+                    "TRADE_CLOSED",
+                    f"Trade {tr['trade_id']} closed ({tr['direction']} {tr['symbol']}): net_pnl={float(tr['net_pnl']):.4f}",
+                    run_id=self.run_id,
+                    trade_id=str(tr["trade_id"]),
+                    symbol=str(tr["symbol"]),
+                    direction=str(tr["direction"]),
+                    net_pnl=float(tr["net_pnl"]),
+                    gross_pnl=float(tr["gross_pnl"]),
+                    reason=str(tr["reason"]),
+                )
+
+    def emit_equity_snapshot(
+        self,
+        bar_index: int,
+        time: pd.Timestamp,
+        balance: float,
+        equity: float,
+        portfolio: Portfolio,
+    ) -> None:
+        if self.hooks is None or not self.hooks.has_equity_listeners:
+            return
+        if equity > self.peak_equity:
+            self.peak_equity = float(equity)
+        dd_pct = (
+            ((float(equity) - self.peak_equity) / self.peak_equity) * 100.0
+            if self.peak_equity > 0.0
+            else 0.0
+        )
+        open_count = 0
+        used_margin = 0.0
+        for p in portfolio.active_positions.values():
+            if not p.is_flat:
+                open_count += 1
+                used_margin += float(getattr(p, "used_margin", 0.0) or 0.0)
+        self.hooks.emit_equity(
+            EquityEventPayload(
+                run_id=self.run_id,
+                bar_index=int(bar_index),
+                time=pd.Timestamp(time),
+                balance=float(balance),
+                equity=float(equity),
+                unrealized_pnl=float(equity) - float(balance),
+                used_margin=used_margin,
+                free_margin=float(equity) - used_margin,
+                open_positions=open_count,
+                drawdown_pct=dd_pct,
+            )
+        )
 
 
 class BacktestEngine:
@@ -41,15 +291,26 @@ class BacktestEngine:
     def __init__(
         self,
         config: EngineConfig | None = None,
-        execution_model: ExecutionModel | None = None,
+        execution_model: ExecutionModel | str | None = None,
         risk_manager: BaseRiskManager | None = None,
         spread_model: SpreadModel | None = None,
+        hooks: BacktestEventHooks | None = None,
+        logger: StructuredLogger | None = None,
     ):
         self.config = config if config is not None else EngineConfig()
         self.spread_model = spread_model if spread_model is not None else self._build_spread_model(self.config)
+        self.hooks = hooks
+        self.logger = logger
 
-        # Tiêm phụ thuộc (Dependency Injection) các Model
-        if execution_model is not None:
+        # Tiêm phụ thuộc (Dependency Injection) các Model + kiểm tra biên thực thi J8
+        if isinstance(execution_model, str):
+            self.execution_model = ExecutionModelRegistry.create(
+                execution_model,
+                config=self.config,
+                spread_model=self.spread_model,
+            )
+        elif execution_model is not None:
+            assert_backtest_execution_only(execution_model)
             self.execution_model = execution_model
         else:
             fee_model = self._build_fee_model(self.config)
@@ -62,6 +323,7 @@ class BacktestEngine:
                 limit_penetration=self.config.limit_penetration,
                 contract_size=self.config.instrument.contract_size,
             )
+        assert_backtest_execution_only(self.execution_model)
         eff_leverage = (
             self.config.risk.leverage
             if self.config.risk.leverage is not None
@@ -395,12 +657,57 @@ class BacktestEngine:
 
     def run(
         self,
-        market_data: pd.DataFrame,
+        market_data: pd.DataFrame | MarketData,
         strategy: Strategy,
         trade_start: int = 0,
         run_mode: StrategyMode | None = None,
         benchmark_data: pd.DataFrame | pd.Series | None = None,
+        *,
+        hooks: BacktestEventHooks | None = None,
+        logger: StructuredLogger | None = None,
+        run_id: str | None = None,
+        data_version: str | None = None,
+        data_source: str | None = None,
     ) -> BacktestResult:
+        if isinstance(market_data, MarketData):
+            raw_market_df = market_data.data
+            eff_data_version = data_version or market_data.data_version
+            eff_data_source = data_source or market_data.source
+            eff_data_fp = market_data.data_fingerprint
+        else:
+            raw_market_df = market_data
+            eff_data_version = data_version or "1.0.0"
+            eff_data_source = data_source or "dataframe"
+            eff_data_fp = compute_data_fingerprint(raw_market_df)
+
+        version_info = build_version_info(
+            strategy=strategy,
+            market_data_df=raw_market_df,
+            data_version=eff_data_version,
+            data_source=eff_data_source,
+            data_fingerprint=eff_data_fp,
+        )
+
+        eff_hooks = hooks if hooks is not None else self.hooks
+        eff_logger = logger if logger is not None else self.logger
+        if eff_hooks is not None and eff_hooks.logger is None and eff_logger is not None:
+            eff_hooks.logger = eff_logger
+        eff_run_id = (
+            run_id
+            or (eff_logger.run_id if eff_logger is not None and eff_logger.run_id else None)
+            or f"RUN-{uuid.uuid4().hex[:12]}"
+        )
+        tracker = (
+            _RuntimeEventTracker(
+                run_id=eff_run_id,
+                initial_balance=self.config.account.initial_balance,
+                hooks=eff_hooks,
+                logger=eff_logger,
+            )
+            if ((eff_hooks is not None and eff_hooks.has_listeners) or eff_logger is not None)
+            else None
+        )
+
         if hasattr(strategy, "reset"):
             strategy.reset()
         if hasattr(self.risk_manager, "reset_for_run"):
@@ -413,15 +720,15 @@ class BacktestEngine:
         exec_mode = self._resolve_execution_mode(strategy, run_mode)
 
         if exec_mode == StrategyMode.VECTORIZED:
-            raw_output = strategy.generate_signals(market_data.copy())
+            raw_output = strategy.generate_signals(raw_market_df.copy())
             df_bars = (raw_output.data if hasattr(raw_output, "data") else raw_output).reset_index(drop=True)
             signal_list: list[Signal] | None = frame_to_signals(raw_output, symbol=symbol)
         else:
             required_ohlc = {"time", "open", "high", "low", "close"}
-            missing = required_ohlc.difference(market_data.columns)
+            missing = required_ohlc.difference(raw_market_df.columns)
             if missing:
                 raise ValueError(f"Dữ liệu đầu vào thiếu cột OHLC bắt buộc: {sorted(missing)}")
-            df_bars = market_data.copy().reset_index(drop=True)
+            df_bars = raw_market_df.copy().reset_index(drop=True)
             signal_list = None
 
         warmup = getattr(strategy, "warmup_period", 0)
@@ -433,6 +740,20 @@ class BacktestEngine:
             raise ValueError("trade_start nằm ngoài phạm vi dữ liệu.")
         effective_trade_start = max(trade_start, warmup)
 
+        if eff_logger is not None:
+            eff_logger.info(
+                "RUN_START",
+                f"Starting backtest for strategy '{strategy.name}' on {symbol} ({len(df_bars)} bars)",
+                run_id=eff_run_id,
+                strategy=strategy.name,
+                strategy_version=version_info.strategy_version,
+                symbol=symbol,
+                mode=exec_mode.value,
+                bars=len(df_bars),
+                effective_trade_start=effective_trade_start,
+                engine_version=version_info.engine_version,
+            )
+
         if not isinstance(self.execution_model, StandardExecutionModel):
             return self._run_custom_execution_model(
                 df_bars=df_bars,
@@ -442,6 +763,10 @@ class BacktestEngine:
                 warmup=warmup,
                 effective_trade_start=effective_trade_start,
                 benchmark_data=benchmark_data,
+                tracker=tracker,
+                version_info=version_info,
+                eff_logger=eff_logger,
+                eff_run_id=eff_run_id,
             )
 
         # ---------------------------------------------------------------------
@@ -479,6 +804,14 @@ class BacktestEngine:
         pending_exit_order: Order | None = None
         equity_rows: list[dict[str, Any]] = []
 
+        def _commit(prop, b_idx: int, **kw):
+            fill_obj = exec_model.commit_proposal(prop, order_manager, portfolio, **kw)
+            if tracker is not None:
+                tracker.sync_orders_and_trades(
+                    order_manager, portfolio, fill=fill_obj, fill_bar_index=b_idx
+                )
+            return fill_obj
+
         for i, row in df_bars.iterrows():
             quote_bar = quote_bars[i]
             bar_time = quote_bar.time
@@ -491,6 +824,8 @@ class BacktestEngine:
                     "equity": account.balance,
                     "position": 0,
                 })
+                if tracker is not None:
+                    tracker.emit_equity_snapshot(i, bar_time, account.balance, account.balance, portfolio)
                 if i == effective_trade_start - 1 and i >= warmup - 1 and i + 1 < len(df_bars):
                     if hasattr(self.risk_manager, "update_portfolio_state"):
                         ctx_pre = self._build_risk_context(
@@ -524,6 +859,8 @@ class BacktestEngine:
                         )
                         if created is not None and created.origin == OrderOrigin.STRATEGY_EXIT:
                             pending_exit_order = created
+                        if tracker is not None:
+                            tracker.sync_orders_and_trades(order_manager, portfolio)
                 continue
 
             # =================================================================
@@ -533,7 +870,7 @@ class BacktestEngine:
             if not pos.is_flat:
                 gap_prop = exec_model.propose_protective_open(pos, quote_bar, bar_index=i)
                 if gap_prop is not None:
-                    fill = exec_model.commit_proposal(gap_prop, order_manager, portfolio)
+                    fill = _commit(gap_prop, i)
                     pos = portfolio.get_position(symbol)
                     if hasattr(strategy, "on_fill"):
                         strategy.on_fill(FillView.from_fill(fill))
@@ -560,7 +897,7 @@ class BacktestEngine:
                     else:
                         exit_prop = exec_model.propose_entry_open(pending_exit_order, quote_bar, bar_index=i)
                         if exit_prop is not None:
-                            fill = exec_model.commit_proposal(exit_prop, order_manager, portfolio)
+                            fill = _commit(exit_prop, i)
                             pos = portfolio.get_position(symbol)
                             if hasattr(strategy, "on_fill"):
                                 strategy.on_fill(FillView.from_fill(fill))
@@ -586,6 +923,8 @@ class BacktestEngine:
                                         quote_bar=quote_bar,
                                     )
                 pending_exit_order = None
+                if tracker is not None:
+                    tracker.sync_orders_and_trades(order_manager, portfolio)
 
             # 1.3 Pending STRATEGY_ENTRY Order at Open (Market, Marketable Limit, or Gapped Stop)
             entry_order = order_manager.get_pending_entry_order(symbol)
@@ -611,10 +950,9 @@ class BacktestEngine:
                         self.risk_manager, entry_order, entry_open_prop.fill_price, context=ctx_open
                     )
                     if ok:
-                        fill = exec_model.commit_proposal(
+                        fill = _commit(
                             entry_open_prop,
-                            order_manager,
-                            portfolio,
+                            i,
                             stop_loss_price=sl_p,
                             take_profit_price=tp_p,
                         )
@@ -627,6 +965,8 @@ class BacktestEngine:
                         )
                         if hasattr(strategy, "on_intent_rejected"):
                             strategy.on_intent_rejected(entry_order, reason)
+            if tracker is not None:
+                tracker.sync_orders_and_trades(order_manager, portfolio)
 
             # =================================================================
             # PHASE 2: RANGE PROCESSING
@@ -635,7 +975,7 @@ class BacktestEngine:
             if not pos.is_flat:
                 range_exit_prop = exec_model.propose_protective_range(pos, quote_bar, bar_index=i)
                 if range_exit_prop is not None:
-                    fill = exec_model.commit_proposal(range_exit_prop, order_manager, portfolio)
+                    fill = _commit(range_exit_prop, i)
                     pos = portfolio.get_position(symbol)
                     if hasattr(strategy, "on_fill"):
                         strategy.on_fill(FillView.from_fill(fill))
@@ -665,10 +1005,9 @@ class BacktestEngine:
                         self.risk_manager, entry_order, range_entry_prop.fill_price, context=ctx_range
                     )
                     if ok:
-                        fill = exec_model.commit_proposal(
+                        fill = _commit(
                             range_entry_prop,
-                            order_manager,
-                            portfolio,
+                            i,
                             stop_loss_price=sl_p,
                             take_profit_price=tp_p,
                         )
@@ -681,6 +1020,8 @@ class BacktestEngine:
                         )
                         if hasattr(strategy, "on_intent_rejected"):
                             strategy.on_intent_rejected(entry_order, reason)
+            if tracker is not None:
+                tracker.sync_orders_and_trades(order_manager, portfolio)
 
             # =================================================================
             # PHASE 3: CLOSE PROCESSING & MARK-TO-MARKET
@@ -738,7 +1079,7 @@ class BacktestEngine:
                             reason="MARGIN_STOP_OUT",
                         )
                         if so_prop is not None:
-                            so_fill = exec_model.commit_proposal(so_prop, order_manager, portfolio)
+                            so_fill = _commit(so_prop, i)
                             if hasattr(strategy, "on_fill"):
                                 strategy.on_fill(FillView.from_fill(so_fill))
                         current_equity = portfolio.get_equity({symbol: quote_bar})
@@ -780,7 +1121,7 @@ class BacktestEngine:
                             reason="MAX_DRAWDOWN_LIQUIDATION",
                         )
                         if dd_prop is not None:
-                            dd_fill = exec_model.commit_proposal(dd_prop, order_manager, portfolio)
+                            dd_fill = _commit(dd_prop, i)
                             if hasattr(strategy, "on_fill"):
                                 strategy.on_fill(FillView.from_fill(dd_fill))
                     pos = portfolio.get_position(symbol)
@@ -801,6 +1142,9 @@ class BacktestEngine:
                 "equity": current_equity,
                 "position": position_code,
             })
+            if tracker is not None:
+                tracker.sync_orders_and_trades(order_manager, portfolio)
+                tracker.emit_equity_snapshot(i, bar_time, account.balance, current_equity, portfolio)
 
             # 3.3 Emit Strategy Signal at Bar Close -> Create Pending Order eligible from Bar i + 1
             if i + 1 < len(df_bars) and i >= warmup - 1:
@@ -825,6 +1169,8 @@ class BacktestEngine:
                     )
                     if created is not None and created.origin == OrderOrigin.STRATEGY_EXIT:
                         pending_exit_order = created
+                    if tracker is not None:
+                        tracker.sync_orders_and_trades(order_manager, portfolio)
 
         # =====================================================================
         # END OF TEST: EXPIRE PENDING ORDERS & FORCE CLOSE OPEN POSITION
@@ -836,10 +1182,12 @@ class BacktestEngine:
             order_manager.expire_all_pending(
                 timestamp=last_quote.time, bar_index=last_idx, reason="END_OF_TEST"
             )
+            if tracker is not None:
+                tracker.sync_orders_and_trades(order_manager, portfolio)
             if not pos.is_flat and cfg.force_close_at_end:
                 eot_prop = exec_model.propose_end_of_test_close(pos, last_quote, bar_index=last_idx)
                 if eot_prop is not None:
-                    fill = exec_model.commit_proposal(eot_prop, order_manager, portfolio)
+                    fill = _commit(eot_prop, last_idx)
                     pos = portfolio.get_position(symbol)
                     if hasattr(strategy, "on_fill"):
                         strategy.on_fill(FillView.from_fill(fill))
@@ -889,7 +1237,7 @@ class BacktestEngine:
             benchmark_data=eff_bench,
         )
 
-        return BacktestResult(
+        result_obj = BacktestResult(
             equity=equity_df,
             trades=trades_df,
             orders=orders_df,
@@ -911,7 +1259,20 @@ class BacktestEngine:
             monthly_return_matrix=analytics_res.monthly_return_matrix,
             benchmark_equity=analytics_res.benchmark_series,
             accounting_reconciliation=analytics_res.reconciliation,
+            version_info=version_info,
         )
+        if eff_logger is not None:
+            eff_logger.info(
+                "RUN_COMPLETE",
+                f"Completed backtest for '{strategy.name}': final_balance={result_obj.final_balance:.4f}, trades={len(trades_df)}",
+                run_id=eff_run_id,
+                strategy=strategy.name,
+                final_balance=result_obj.final_balance,
+                final_equity=result_obj.final_equity,
+                total_trades=len(trades_df),
+                total_orders=len(orders_df),
+            )
+        return result_obj
 
     def _run_custom_execution_model(
         self,
@@ -922,6 +1283,10 @@ class BacktestEngine:
         warmup: int,
         effective_trade_start: int,
         benchmark_data: pd.DataFrame | pd.Series | None = None,
+        tracker: _RuntimeEventTracker | None = None,
+        version_info: Any = None,
+        eff_logger: StructuredLogger | None = None,
+        eff_run_id: str | None = None,
     ) -> BacktestResult:
         """
         Nhánh tương thích cho các custom ExecutionModel được inject trực tiếp
@@ -961,6 +1326,10 @@ class BacktestEngine:
             if fill_obj.fill_id in portfolio._processed_fill_ids:
                 fill_obj.fill_id = f"{fill_obj.fill_id}-{fill_obj.order_id}"
             portfolio.on_fill(fill_obj, bar_index=b_idx)
+            if tracker is not None:
+                tracker.sync_orders_and_trades(
+                    order_manager, portfolio, fill=fill_obj, fill_bar_index=b_idx
+                )
 
         for i, row in df_bars.iterrows():
             bar_time = pd.Timestamp(row["time"])
@@ -969,6 +1338,8 @@ class BacktestEngine:
 
             if i < effective_trade_start:
                 equity_rows.append({"time": row.time, "balance": account.balance, "equity": account.balance, "position": 0})
+                if tracker is not None:
+                    tracker.emit_equity_snapshot(i, bar_time, account.balance, account.balance, portfolio)
                 if i == effective_trade_start - 1 and i >= warmup - 1 and i + 1 < len(df_bars):
                     sig = self._emit_bar_signal(exec_mode, strategy, signal_list, i, row, df_bars, symbol, pos.to_view())
                     pending_intent = translator.translate(sig, pos.to_view())
@@ -1073,6 +1444,9 @@ class BacktestEngine:
                 "equity": current_equity,
                 "position": position_code,
             })
+            if tracker is not None:
+                tracker.sync_orders_and_trades(order_manager, portfolio)
+                tracker.emit_equity_snapshot(i, bar_time, account.balance, current_equity, portfolio)
 
             if i + 1 < len(df_bars) and i >= warmup - 1:
                 sig = self._emit_bar_signal(exec_mode, strategy, signal_list, i, row, df_bars, symbol, pos.to_view())
@@ -1145,7 +1519,7 @@ class BacktestEngine:
             benchmark_data=eff_bench,
         )
 
-        return BacktestResult(
+        result_obj = BacktestResult(
             equity=equity_df,
             trades=trades_df,
             orders=orders_df,
@@ -1167,4 +1541,17 @@ class BacktestEngine:
             monthly_return_matrix=analytics_res.monthly_return_matrix,
             benchmark_equity=analytics_res.benchmark_series,
             accounting_reconciliation=analytics_res.reconciliation,
+            version_info=version_info,
         )
+        if eff_logger is not None:
+            eff_logger.info(
+                "RUN_COMPLETE",
+                f"Completed backtest for '{strategy.name}': final_balance={result_obj.final_balance:.4f}, trades={len(trades_df)}",
+                run_id=eff_run_id,
+                strategy=strategy.name,
+                final_balance=result_obj.final_balance,
+                final_equity=result_obj.final_equity,
+                total_trades=len(trades_df),
+                total_orders=len(orders_df),
+            )
+        return result_obj

@@ -1,6 +1,73 @@
-"""Extensible educational backtesting framework."""
-from .config import BacktestConfig
+"""Extensible strategy-agnostic OHLC backtesting framework."""
+from .config import BacktestConfig, EngineConfig
 from .engine import BacktestEngine
+from .execution.boundary import (
+    ExecutionEnvironment,
+    LiveBrokerGateway,
+    LiveExecutionBoundaryError,
+)
+from .execution.registry import ExecutionModelRegistry
+from .results import (
+    config_from_dict,
+    config_from_json,
+    config_to_dict,
+    config_to_json,
+    export_result_bundle,
+    load_result_bundle,
+    result_to_dict,
+    result_to_json,
+)
+from .runtime import (
+    BacktestEventHooks,
+    BacktestJob,
+    BacktestJobResult,
+    BacktestRequest,
+    BacktestResponse,
+    BacktestService,
+    LogLevel,
+    ParallelBacktestRunner,
+    StructuredLogger,
+    run_headless_backtest,
+)
 from .strategies.mean_reversion import MeanReversionStrategy
+from .strategies.registry import StrategyRegistry
+from .versioning import (
+    CONFIG_SCHEMA_VERSION,
+    ENGINE_VERSION,
+    RESULT_SCHEMA_VERSION,
+    VersionInfo,
+)
 
-__all__ = ["BacktestConfig", "BacktestEngine", "MeanReversionStrategy"]
+__all__ = [
+    "BacktestConfig",
+    "EngineConfig",
+    "BacktestEngine",
+    "MeanReversionStrategy",
+    "StrategyRegistry",
+    "ExecutionModelRegistry",
+    "ExecutionEnvironment",
+    "LiveBrokerGateway",
+    "LiveExecutionBoundaryError",
+    "BacktestEventHooks",
+    "LogLevel",
+    "StructuredLogger",
+    "BacktestJob",
+    "BacktestJobResult",
+    "ParallelBacktestRunner",
+    "BacktestRequest",
+    "BacktestResponse",
+    "BacktestService",
+    "run_headless_backtest",
+    "config_to_dict",
+    "config_from_dict",
+    "config_to_json",
+    "config_from_json",
+    "result_to_dict",
+    "result_to_json",
+    "export_result_bundle",
+    "load_result_bundle",
+    "ENGINE_VERSION",
+    "CONFIG_SCHEMA_VERSION",
+    "RESULT_SCHEMA_VERSION",
+    "VersionInfo",
+]

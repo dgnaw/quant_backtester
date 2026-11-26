@@ -28,6 +28,7 @@ class BacktestResult:
     monthly_return_matrix: pd.DataFrame = field(default_factory=pd.DataFrame)
     benchmark_equity: pd.DataFrame = field(default_factory=pd.DataFrame)
     accounting_reconciliation: Any = None
+    version_info: Any = None
 
     @property
     def final_balance(self) -> float:
@@ -65,6 +66,7 @@ class BacktestResult:
             "strategy_parameters": self.strategy_parameters,
             "signal_log": self.signal_log,
             "effective_trade_start": self.effective_trade_start,
+            "version_info": self.version_info,
         }
 
     # Backward compatibility: hỗ trợ result["equity"], result["trades"]
