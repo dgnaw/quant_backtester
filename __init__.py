@@ -33,6 +33,8 @@ from .strategies.atr_volume_breakout import AtrVolumeBreakoutStrategy
 from .strategies.donchian_breakout import DonchianBreakoutStrategy
 from .strategies.ema_rsi_pullback import EmaRsiPullbackStrategy
 from .strategies.ema_trend import EmaTrendStrategy
+from .strategies.gap_and_go import GapAndGoStrategy
+from .strategies.gap_fade import GapFadeStrategy
 from .strategies.limit_ema_pullback import LimitEmaPullbackStrategy
 from .strategies.macd_momentum import MacdRocMomentumStrategy
 from .strategies.mean_reversion import MeanReversionStrategy
@@ -40,6 +42,8 @@ from .strategies.pending_stop_breakout import PendingStopBreakoutStrategy
 from .strategies.rsi_bollinger_range import RsiBollingerRangeStrategy
 from .strategies.squeeze_momentum import VolatilitySqueezeMomentumStrategy
 from .strategies.sr_box_range import SupportResistanceBoxStrategy
+from .strategies.vwap_ema_scalper import VwapEmaScalperStrategy
+from .strategies.wick_rejection_scalper import WickRejectionScalperStrategy
 from .strategies.registry import StrategyRegistry
 from .versioning import (
     CONFIG_SCHEMA_VERSION,
@@ -63,6 +67,10 @@ __all__ = [
     "PendingStopBreakoutStrategy",
     "EmaRsiPullbackStrategy",
     "LimitEmaPullbackStrategy",
+    "GapFadeStrategy",
+    "GapAndGoStrategy",
+    "VwapEmaScalperStrategy",
+    "WickRejectionScalperStrategy",
     "StrategyRegistry",
     "ExecutionModelRegistry",
     "ExecutionEnvironment",

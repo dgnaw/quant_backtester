@@ -579,3 +579,185 @@ def ema_ribbon_alignment(
         },
         index=series.index,
     )
+
+
+def gap_metrics(
+    df: pd.DataFrame,
+    atr_period: int = 14,
+) -> pd.DataFrame:
+    """Compute causal bar-to-bar gap metrics normalized by prior-bar ATR (`prev_atr`)."""
+    required = {"open", "high", "low", "close"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Thiếu cột OHLC bắt buộc để tính gap_metrics: {sorted(missing)}")
+
+    open_s = df["open"].astype(float)
+    high_s = df["high"].astype(float)
+    low_s = df["low"].astype(float)
+    close_s = df["close"].astype(float)
+
+    prev_close = close_s.shift(1)
+    prev_high = high_s.shift(1)
+    prev_low = low_s.shift(1)
+    prev_atr = atr(df, period=atr_period).shift(1)
+
+    gap_diff = open_s - prev_close
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gap_pct = pd.Series(
+            np.where(
+                prev_close.notna() & (prev_close.abs() > 1e-12),
+                100.0 * (gap_diff / prev_close),
+                np.nan,
+            ),
+            index=df.index,
+            dtype=float,
+        )
+        gap_atr = pd.Series(
+            np.where(
+                prev_atr.notna() & (prev_atr > 1e-12),
+                gap_diff / prev_atr,
+                np.nan,
+            ),
+            index=df.index,
+            dtype=float,
+        )
+
+    unfilled_gap_up = (prev_close.notna() & (gap_diff > 0.0) & (low_s > prev_close)).astype(bool)
+    unfilled_gap_down = (prev_close.notna() & (gap_diff < 0.0) & (high_s < prev_close)).astype(bool)
+    full_gap_up = (prev_high.notna() & (open_s > prev_high)).astype(bool)
+    full_gap_down = (prev_low.notna() & (open_s < prev_low)).astype(bool)
+
+    return pd.DataFrame(
+        {
+            "prev_close": prev_close,
+            "prev_high": prev_high,
+            "prev_low": prev_low,
+            "prev_atr": prev_atr,
+            "gap_diff": gap_diff,
+            "gap_pct": gap_pct,
+            "gap_atr": gap_atr,
+            "unfilled_gap_up": unfilled_gap_up,
+            "unfilled_gap_down": unfilled_gap_down,
+            "full_gap_up": full_gap_up,
+            "full_gap_down": full_gap_down,
+        },
+        index=df.index,
+    )
+
+
+def rolling_vwap_bands(
+    df: pd.DataFrame,
+    period: int = 20,
+    std_multiplier: float = 1.5,
+    atr_period: int = 14,
+) -> pd.DataFrame:
+    """Compute causal Rolling VWAP and deviation bands (gracefully falls back to SMA(typical_price) if no volume)."""
+    if isinstance(period, bool) or not isinstance(period, int) or period < 2:
+        raise ValueError(f"period phải là số nguyên >= 2, nhận {period!r}.")
+    if isinstance(std_multiplier, bool) or not isinstance(std_multiplier, (int, float)) or float(std_multiplier) <= 0.0:
+        raise ValueError(f"std_multiplier phải > 0, nhận {std_multiplier!r}.")
+    required = {"high", "low", "close"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Thiếu cột OHLC bắt buộc để tính rolling_vwap_bands: {sorted(missing)}")
+
+    high = df["high"].astype(float)
+    low = df["low"].astype(float)
+    close = df["close"].astype(float)
+    typical = (high + low + close) / 3.0
+    tp_sma = typical.rolling(window=period, min_periods=period).mean()
+
+    if "volume" in df.columns:
+        vol = df["volume"].astype(float)
+        sum_v = vol.rolling(window=period, min_periods=period).sum()
+        sum_pv = (typical * vol).rolling(window=period, min_periods=period).sum()
+        with np.errstate(divide="ignore", invalid="ignore"):
+            vwap = pd.Series(
+                np.where(sum_v.notna() & (sum_v > 1e-12), sum_pv / sum_v, tp_sma),
+                index=df.index,
+                dtype=float,
+            )
+    else:
+        vwap = tp_sma
+
+    tp_std = typical.rolling(window=period, min_periods=period).std(ddof=1)
+    upper_band = vwap + float(std_multiplier) * tp_std
+    lower_band = vwap - float(std_multiplier) * tp_std
+
+    atr_s = atr(df, period=atr_period)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        vwap_dev_atr = pd.Series(
+            np.where(
+                vwap.notna() & atr_s.notna() & (atr_s > 1e-12),
+                (close - vwap) / atr_s,
+                np.nan,
+            ),
+            index=df.index,
+            dtype=float,
+        )
+
+    return pd.DataFrame(
+        {
+            "vwap": vwap,
+            "upper_band": upper_band,
+            "lower_band": lower_band,
+            "vwap_deviation_atr": vwap_dev_atr,
+        },
+        index=df.index,
+    )
+
+
+def candle_microstructure(
+    df: pd.DataFrame,
+    atr_period: int = 14,
+) -> pd.DataFrame:
+    """Compute causal candle wick/body microstructure, CLV, and bull/bear pinbar flags."""
+    required = {"open", "high", "low", "close"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Thiếu cột OHLC bắt buộc để tính candle_microstructure: {sorted(missing)}")
+
+    open_s = df["open"].astype(float)
+    high_s = df["high"].astype(float)
+    low_s = df["low"].astype(float)
+    close_s = df["close"].astype(float)
+
+    candle_range = high_s - low_s
+    body = (close_s - open_s).abs()
+    upper_wick = high_s - np.maximum(open_s, close_s)
+    lower_wick = np.minimum(open_s, close_s) - low_s
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        clv = pd.Series(
+            np.where(candle_range > 1e-12, (close_s - low_s) / candle_range, 0.5),
+            index=df.index,
+            dtype=float,
+        ).clip(lower=0.0, upper=1.0)
+
+    atr_s = atr(df, period=atr_period)
+    valid_atr = atr_s.notna() & (atr_s > 1e-12)
+    bull_pinbar = (
+        valid_atr
+        & (candle_range >= 0.8 * atr_s)
+        & (lower_wick >= 0.55 * candle_range)
+        & (clv >= 0.65)
+    ).astype(bool)
+    bear_pinbar = (
+        valid_atr
+        & (candle_range >= 0.8 * atr_s)
+        & (upper_wick >= 0.55 * candle_range)
+        & (clv <= 0.35)
+    ).astype(bool)
+
+    return pd.DataFrame(
+        {
+            "candle_range": candle_range,
+            "body": body,
+            "upper_wick": upper_wick,
+            "lower_wick": lower_wick,
+            "clv": clv,
+            "bull_pinbar": bull_pinbar,
+            "bear_pinbar": bear_pinbar,
+        },
+        index=df.index,
+    )

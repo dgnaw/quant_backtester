@@ -112,6 +112,26 @@ def _default_walk_forward_grid(strategy_name: str) -> dict[str, list[Any]] | Non
             "fast_period": [15, 20],
             "expire_after_bars": [2, 4],
         }
+    if strategy_name == "gap_fade":
+        return {
+            "min_gap_atr": [0.4, 0.6],
+            "max_gap_atr": [2.5, 3.5],
+        }
+    if strategy_name == "gap_and_go":
+        return {
+            "min_gap_atr": [0.5, 0.8],
+            "max_holding_bars": [12, 20],
+        }
+    if strategy_name == "vwap_ema_scalper":
+        return {
+            "fast_period": [5, 8],
+            "slow_period": [13, 21],
+        }
+    if strategy_name == "wick_rejection_scalper":
+        return {
+            "max_holding_bars": [2, 4],
+            "tp_atr_mult": [1.0, 1.5],
+        }
     return None
 
 
