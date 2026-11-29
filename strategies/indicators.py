@@ -308,3 +308,94 @@ def keltner_channels(
         },
         index=df.index,
     )
+
+
+def roc(series: pd.Series, period: int = 12) -> pd.Series:
+    """Compute causal Rate of Change (%) over `period` bars: 100 * (c[t] - c[t-p]) / c[t-p]."""
+    if isinstance(period, bool) or not isinstance(period, int) or period < 1:
+        raise ValueError(f"period phải là số nguyên >= 1, nhận {period!r}.")
+    s = series.astype(float)
+    prev = s.shift(period)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = pd.Series(
+            np.where(
+                prev.notna() & (prev.abs() > 1e-12),
+                100.0 * ((s - prev) / prev),
+                np.nan,
+            ),
+            index=s.index,
+            dtype=float,
+        )
+    return out
+
+
+def macd(
+    series: pd.Series,
+    fast_period: int = 12,
+    slow_period: int = 26,
+    signal_period: int = 9,
+) -> pd.DataFrame:
+    """Compute causal MACD (`macd_line`, `signal_line`, `histogram`)."""
+    if isinstance(fast_period, bool) or not isinstance(fast_period, int) or fast_period < 1:
+        raise ValueError(f"fast_period phải là số nguyên >= 1, nhận {fast_period!r}.")
+    if isinstance(slow_period, bool) or not isinstance(slow_period, int) or slow_period < 1:
+        raise ValueError(f"slow_period phải là số nguyên >= 1, nhận {slow_period!r}.")
+    if fast_period >= slow_period:
+        raise ValueError(f"fast_period ({fast_period}) phải nhỏ hơn slow_period ({slow_period}).")
+    if isinstance(signal_period, bool) or not isinstance(signal_period, int) or signal_period < 1:
+        raise ValueError(f"signal_period phải là số nguyên >= 1, nhận {signal_period!r}.")
+
+    ema_fast = ema(series, period=fast_period)
+    ema_slow = ema(series, period=slow_period)
+    macd_line = ema_fast - ema_slow
+    signal_line = macd_line.ewm(
+        span=signal_period, adjust=False, min_periods=signal_period
+    ).mean()
+    histogram = macd_line - signal_line
+    return pd.DataFrame(
+        {
+            "macd_line": macd_line,
+            "signal_line": signal_line,
+            "histogram": histogram,
+        },
+        index=series.index,
+    )
+
+
+def volatility_squeeze(
+    df: pd.DataFrame,
+    bb_period: int = 20,
+    bb_mult: float = 2.0,
+    kc_ema_period: int = 20,
+    kc_atr_period: int = 14,
+    kc_mult: float = 1.5,
+) -> pd.DataFrame:
+    """Detect causal Bollinger-inside-Keltner Volatility Squeeze and momentum oscillator."""
+    required = {"high", "low", "close"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Thiếu cột OHLC bắt buộc để tính Volatility Squeeze: {sorted(missing)}")
+
+    bb = bollinger_bands(df["close"], period=bb_period, std_multiplier=bb_mult)
+    kc = keltner_channels(
+        df, ema_period=kc_ema_period, atr_period=kc_atr_period, atr_multiplier=kc_mult
+    )
+    dc = donchian_channels(df, period=bb_period, shift=0)
+
+    valid = bb["upper"].notna() & kc["upper"].notna()
+    squeeze_on = (valid & (bb["upper"] < kc["upper"]) & (bb["lower"] > kc["lower"])).astype(bool)
+    momentum_osc = df["close"].astype(float) - 0.5 * (dc["middle"] + kc["middle"])
+
+    return pd.DataFrame(
+        {
+            "bb_upper": bb["upper"],
+            "bb_lower": bb["lower"],
+            "bb_middle": bb["middle"],
+            "kc_upper": kc["upper"],
+            "kc_lower": kc["lower"],
+            "kc_middle": kc["middle"],
+            "squeeze_on": squeeze_on,
+            "momentum_osc": momentum_osc,
+        },
+        index=df.index,
+    )

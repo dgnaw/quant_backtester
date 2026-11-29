@@ -80,6 +80,17 @@ def _default_walk_forward_grid(strategy_name: str) -> dict[str, list[Any]] | Non
             "lookback_period": [20, 30],
             "touch_zone_pct": [0.15, 0.25],
         }
+    if strategy_name == "macd_momentum":
+        return {
+            "fast_period": [8, 12],
+            "slow_period": [21, 26],
+            "roc_threshold": [0.2, 0.4],
+        }
+    if strategy_name == "squeeze_momentum":
+        return {
+            "bb_period": [16, 20],
+            "roc_threshold": [0.15, 0.3],
+        }
     return None
 
 

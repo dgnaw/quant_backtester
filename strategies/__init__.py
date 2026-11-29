@@ -11,16 +11,21 @@ from .indicators import (
     donchian_channels,
     ema,
     keltner_channels,
+    macd,
+    roc,
     rsi,
     sma,
     stochastic,
     true_range,
+    volatility_squeeze,
 )
 from .mean_reversion import MeanReversionStrategy
 from .ema_trend import EmaTrendStrategy
 from .donchian_breakout import DonchianBreakoutStrategy
 from .rsi_bollinger_range import RsiBollingerRangeStrategy
 from .sr_box_range import SupportResistanceBoxStrategy
+from .macd_momentum import MacdRocMomentumStrategy
+from .squeeze_momentum import VolatilitySqueezeMomentumStrategy
 
 # Tự động đăng ký các chiến lược chuẩn vào Registry
 StrategyRegistry.register("mean_reversion", MeanReversionStrategy)
@@ -28,6 +33,8 @@ StrategyRegistry.register("ema_trend", EmaTrendStrategy)
 StrategyRegistry.register("donchian_breakout", DonchianBreakoutStrategy)
 StrategyRegistry.register("rsi_bollinger_range", RsiBollingerRangeStrategy)
 StrategyRegistry.register("sr_box_range", SupportResistanceBoxStrategy)
+StrategyRegistry.register("macd_momentum", MacdRocMomentumStrategy)
+StrategyRegistry.register("squeeze_momentum", VolatilitySqueezeMomentumStrategy)
 
 __all__ = [
     "BaseStrategy",
@@ -52,9 +59,14 @@ __all__ = [
     "stochastic",
     "bollinger_bands",
     "keltner_channels",
+    "roc",
+    "macd",
+    "volatility_squeeze",
     "MeanReversionStrategy",
     "EmaTrendStrategy",
     "DonchianBreakoutStrategy",
     "RsiBollingerRangeStrategy",
     "SupportResistanceBoxStrategy",
+    "MacdRocMomentumStrategy",
+    "VolatilitySqueezeMomentumStrategy",
 ]

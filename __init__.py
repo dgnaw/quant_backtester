@@ -31,8 +31,10 @@ from .runtime import (
 )
 from .strategies.donchian_breakout import DonchianBreakoutStrategy
 from .strategies.ema_trend import EmaTrendStrategy
+from .strategies.macd_momentum import MacdRocMomentumStrategy
 from .strategies.mean_reversion import MeanReversionStrategy
 from .strategies.rsi_bollinger_range import RsiBollingerRangeStrategy
+from .strategies.squeeze_momentum import VolatilitySqueezeMomentumStrategy
 from .strategies.sr_box_range import SupportResistanceBoxStrategy
 from .strategies.registry import StrategyRegistry
 from .versioning import (
@@ -51,6 +53,8 @@ __all__ = [
     "DonchianBreakoutStrategy",
     "RsiBollingerRangeStrategy",
     "SupportResistanceBoxStrategy",
+    "MacdRocMomentumStrategy",
+    "VolatilitySqueezeMomentumStrategy",
     "StrategyRegistry",
     "ExecutionModelRegistry",
     "ExecutionEnvironment",
