@@ -101,6 +101,17 @@ def _default_walk_forward_grid(strategy_name: str) -> dict[str, list[Any]] | Non
             "box_period": [12, 20],
             "expire_after_bars": [2, 4],
         }
+    if strategy_name == "ema_rsi_pullback":
+        return {
+            "fast_period": [15, 20],
+            "slow_period": [40, 50],
+            "rsi_period": [3, 4],
+        }
+    if strategy_name == "limit_ema_pullback":
+        return {
+            "fast_period": [15, 20],
+            "expire_after_bars": [2, 4],
+        }
     return None
 
 

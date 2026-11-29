@@ -11,8 +11,10 @@ from .indicators import (
     breakout_range_bands,
     donchian_channels,
     ema,
+    ema_ribbon_alignment,
     keltner_channels,
     macd,
+    pullback_depth_ratio,
     roc,
     rsi,
     sma,
@@ -30,6 +32,8 @@ from .macd_momentum import MacdRocMomentumStrategy
 from .squeeze_momentum import VolatilitySqueezeMomentumStrategy
 from .atr_volume_breakout import AtrVolumeBreakoutStrategy
 from .pending_stop_breakout import PendingStopBreakoutStrategy
+from .ema_rsi_pullback import EmaRsiPullbackStrategy
+from .limit_ema_pullback import LimitEmaPullbackStrategy
 
 # Tự động đăng ký các chiến lược chuẩn vào Registry
 StrategyRegistry.register("mean_reversion", MeanReversionStrategy)
@@ -41,6 +45,8 @@ StrategyRegistry.register("macd_momentum", MacdRocMomentumStrategy)
 StrategyRegistry.register("squeeze_momentum", VolatilitySqueezeMomentumStrategy)
 StrategyRegistry.register("atr_volume_breakout", AtrVolumeBreakoutStrategy)
 StrategyRegistry.register("pending_stop_breakout", PendingStopBreakoutStrategy)
+StrategyRegistry.register("ema_rsi_pullback", EmaRsiPullbackStrategy)
+StrategyRegistry.register("limit_ema_pullback", LimitEmaPullbackStrategy)
 
 __all__ = [
     "BaseStrategy",
@@ -70,6 +76,8 @@ __all__ = [
     "volatility_squeeze",
     "volume_surge_ratio",
     "breakout_range_bands",
+    "pullback_depth_ratio",
+    "ema_ribbon_alignment",
     "MeanReversionStrategy",
     "EmaTrendStrategy",
     "DonchianBreakoutStrategy",
@@ -79,4 +87,6 @@ __all__ = [
     "VolatilitySqueezeMomentumStrategy",
     "AtrVolumeBreakoutStrategy",
     "PendingStopBreakoutStrategy",
+    "EmaRsiPullbackStrategy",
+    "LimitEmaPullbackStrategy",
 ]

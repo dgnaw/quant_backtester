@@ -88,6 +88,8 @@ MODULE_TEST_MANIFEST = [
             "quant_backtester.strategies.squeeze_momentum",
             "quant_backtester.strategies.atr_volume_breakout",
             "quant_backtester.strategies.pending_stop_breakout",
+            "quant_backtester.strategies.ema_rsi_pullback",
+            "quant_backtester.strategies.limit_ema_pullback",
         ],
         "unit_tests": [
             "tests/unit/test_strategy_independence.py",
@@ -99,6 +101,7 @@ MODULE_TEST_MANIFEST = [
             "tests/unit/test_range_strategies.py",
             "tests/unit/test_momentum_strategies.py",
             "tests/unit/test_breakout_strategies.py",
+            "tests/unit/test_pullback_strategies.py",
             "tests/test_registry.py",
         ],
         "integration_tests": [
@@ -108,6 +111,7 @@ MODULE_TEST_MANIFEST = [
             "tests/integration/test_range_trading_integration.py",
             "tests/integration/test_momentum_trading_integration.py",
             "tests/integration/test_breakout_trading_integration.py",
+            "tests/integration/test_pullback_trading_integration.py",
         ],
         "required": True,
     },

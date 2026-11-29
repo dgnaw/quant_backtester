@@ -31,7 +31,9 @@ from .runtime import (
 )
 from .strategies.atr_volume_breakout import AtrVolumeBreakoutStrategy
 from .strategies.donchian_breakout import DonchianBreakoutStrategy
+from .strategies.ema_rsi_pullback import EmaRsiPullbackStrategy
 from .strategies.ema_trend import EmaTrendStrategy
+from .strategies.limit_ema_pullback import LimitEmaPullbackStrategy
 from .strategies.macd_momentum import MacdRocMomentumStrategy
 from .strategies.mean_reversion import MeanReversionStrategy
 from .strategies.pending_stop_breakout import PendingStopBreakoutStrategy
@@ -59,6 +61,8 @@ __all__ = [
     "VolatilitySqueezeMomentumStrategy",
     "AtrVolumeBreakoutStrategy",
     "PendingStopBreakoutStrategy",
+    "EmaRsiPullbackStrategy",
+    "LimitEmaPullbackStrategy",
     "StrategyRegistry",
     "ExecutionModelRegistry",
     "ExecutionEnvironment",

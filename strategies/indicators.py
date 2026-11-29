@@ -480,3 +480,102 @@ def breakout_range_bands(
         },
         index=df.index,
     )
+
+
+def pullback_depth_ratio(
+    df: pd.DataFrame,
+    swing_period: int = 20,
+    atr_period: int = 14,
+) -> pd.DataFrame:
+    """Measure causal pullback depth from recent swing high/low in ATR units and retracement %."""
+    if isinstance(swing_period, bool) or not isinstance(swing_period, int) or swing_period < 2:
+        raise ValueError(f"swing_period phải là số nguyên >= 2, nhận {swing_period!r}.")
+    required = {"high", "low", "close"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Thiếu cột OHLC bắt buộc để tính pullback_depth_ratio: {sorted(missing)}")
+
+    high = df["high"].astype(float)
+    low = df["low"].astype(float)
+    close = df["close"].astype(float)
+
+    rolling_high = high.rolling(window=swing_period, min_periods=swing_period).max()
+    rolling_low = low.rolling(window=swing_period, min_periods=swing_period).min()
+    atr_s = atr(df, period=atr_period)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        valid_atr = rolling_high.notna() & atr_s.notna() & (atr_s > 1e-12)
+        drawback_from_high_atr = pd.Series(
+            np.where(valid_atr, (rolling_high - close) / atr_s, np.nan),
+            index=df.index,
+            dtype=float,
+        )
+        bounce_from_low_atr = pd.Series(
+            np.where(valid_atr, (close - rolling_low) / atr_s, np.nan),
+            index=df.index,
+            dtype=float,
+        )
+        span = rolling_high - rolling_low
+        valid_span = rolling_high.notna() & rolling_low.notna()
+        retracement_pct = pd.Series(
+            np.where(
+                valid_span & (span > 1e-12),
+                (rolling_high - close) / span,
+                np.where(valid_span, 0.0, np.nan),
+            ),
+            index=df.index,
+            dtype=float,
+        ).clip(lower=0.0, upper=1.0)
+
+    return pd.DataFrame(
+        {
+            "rolling_high": rolling_high,
+            "rolling_low": rolling_low,
+            "atr": atr_s,
+            "drawback_from_high_atr": drawback_from_high_atr,
+            "bounce_from_low_atr": bounce_from_low_atr,
+            "retracement_pct": retracement_pct,
+        },
+        index=df.index,
+    )
+
+
+def ema_ribbon_alignment(
+    series: pd.Series,
+    fast_period: int = 20,
+    slow_period: int = 50,
+    anchor_period: int = 100,
+) -> pd.DataFrame:
+    """Evaluate causal 3-EMA ribbon alignment and slow EMA slope."""
+    for pname, pval in (
+        ("fast_period", fast_period),
+        ("slow_period", slow_period),
+        ("anchor_period", anchor_period),
+    ):
+        if isinstance(pval, bool) or not isinstance(pval, int) or pval < 1:
+            raise ValueError(f"{pname} phải là số nguyên >= 1, nhận {pval!r}.")
+    if not (fast_period < slow_period < anchor_period):
+        raise ValueError(
+            f"Phải thỏa mãn fast_period < slow_period < anchor_period, nhận ({fast_period}, {slow_period}, {anchor_period})."
+        )
+
+    ef = ema(series, period=fast_period)
+    es = ema(series, period=slow_period)
+    ea = ema(series, period=anchor_period)
+    slow_slope = es - es.shift(1)
+
+    valid = ef.notna() & es.notna() & ea.notna() & slow_slope.notna()
+    bull_aligned = (valid & (ef > es) & (es > ea) & (slow_slope > 0.0)).astype(bool)
+    bear_aligned = (valid & (ef < es) & (es < ea) & (slow_slope < 0.0)).astype(bool)
+
+    return pd.DataFrame(
+        {
+            "ema_fast": ef,
+            "ema_slow": es,
+            "ema_anchor": ea,
+            "slow_slope": slow_slope,
+            "bull_aligned": bull_aligned,
+            "bear_aligned": bear_aligned,
+        },
+        index=series.index,
+    )

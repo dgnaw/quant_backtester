@@ -8,7 +8,7 @@ Framework kiểm thử chiến lược giao dịch định lượng theo kiến 
 
 - **Group A – Core Engine:** `BacktestEngine` (`engine.py`) điều phối vòng lặp 3 pha (`OPEN → RANGE → CLOSE`), `EngineConfig` / `BacktestConfig` (`config.py`), `BacktestResult` (`models/result.py`).
 - **Group B – Market Data:** `DataValidator`, `MarketData`, `SingleAssetDataFeed`, `MultiAssetDataFeed`, `TradingCalendar`, `MissingCandleDetector` (`data/`).
-- **Group C – Strategy Interface:** `Strategy` (`VECTORIZED`, `EVENT_DRIVEN`, `BOTH`), `ParameterSchema`, `SignalTranslator`, `StrategyRegistry`, thư viện chỉ báo nhân quả (`indicators.py`) và bộ 9 chiến lược tích hợp sẵn: `MeanReversionStrategy`, `EmaTrendStrategy`, `DonchianBreakoutStrategy`, `RsiBollingerRangeStrategy`, `SupportResistanceBoxStrategy`, `MacdRocMomentumStrategy`, `VolatilitySqueezeMomentumStrategy`, `AtrVolumeBreakoutStrategy`, `PendingStopBreakoutStrategy` (`strategies/`).
+- **Group C – Strategy Interface:** `Strategy` (`VECTORIZED`, `EVENT_DRIVEN`, `BOTH`), `ParameterSchema`, `SignalTranslator`, `StrategyRegistry`, thư viện chỉ báo nhân quả (`indicators.py`) và bộ 11 chiến lược tích hợp sẵn thuộc 5 trường phái: `MeanReversionStrategy`, `EmaTrendStrategy`, `DonchianBreakoutStrategy`, `RsiBollingerRangeStrategy`, `SupportResistanceBoxStrategy`, `MacdRocMomentumStrategy`, `VolatilitySqueezeMomentumStrategy`, `AtrVolumeBreakoutStrategy`, `PendingStopBreakoutStrategy`, `EmaRsiPullbackStrategy`, `LimitEmaPullbackStrategy` (`strategies/`).
 - **Group D – Order & Execution:** `OrderManager`, `StandardExecutionModel`, `ExecutionModelRegistry`, `LiveBrokerGateway` boundary, `SpreadModel`, `FeeModel`, `SlippageModel`, Gap & Intrabar SL/TP (`execution/`).
 - **Group E – Portfolio & Account:** `Account`, `Ledger`, `Position` (`NETTING_SINGLE`, `NETTING_SCALE_IN`), `EntryContribution`, `TradeAllocation`, `TradeRecord`, 7 bất biến `Portfolio.reconcile()` (`portfolio/`).
 - **Group F – Risk Management:** Risk-based Position Sizing, Risk Cap, Daily Loss Limit, Max Drawdown Circuit Breaker, Exposure, Margin/Leverage, Correlation & Trading Halt (`risk/`).
@@ -63,11 +63,13 @@ python -m quant_backtester.examples.run_trend_trading_example
 python -m quant_backtester.examples.run_range_trading_example
 python -m quant_backtester.examples.run_momentum_trading_example
 python -m quant_backtester.examples.run_breakout_trading_example
+python -m quant_backtester.examples.run_pullback_trading_example
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --walk-forward
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy ema_trend --param fast_period=15 --param slow_period=45 --reverse-policy REVERSE
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy rsi_bollinger_range --param window=20 --param adx_max_threshold=25
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy macd_momentum --param fast_period=12 --param slow_period=26 --param roc_threshold=0.25
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy atr_volume_breakout --param lookback_period=20 --param min_candle_atr=1.1
+python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy ema_rsi_pullback --param fast_period=20 --param slow_period=50 --param rsi_period=3
 ```
 
 ### Chạy bộ kiểm thử (Gate 05)
