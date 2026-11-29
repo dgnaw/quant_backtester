@@ -91,6 +91,16 @@ def _default_walk_forward_grid(strategy_name: str) -> dict[str, list[Any]] | Non
             "bb_period": [16, 20],
             "roc_threshold": [0.15, 0.3],
         }
+    if strategy_name == "atr_volume_breakout":
+        return {
+            "lookback_period": [15, 20],
+            "min_candle_atr": [0.8, 1.2],
+        }
+    if strategy_name == "pending_stop_breakout":
+        return {
+            "box_period": [12, 20],
+            "expire_after_bars": [2, 4],
+        }
     return None
 
 

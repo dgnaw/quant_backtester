@@ -399,3 +399,84 @@ def volatility_squeeze(
         },
         index=df.index,
     )
+
+
+def volume_surge_ratio(df: pd.DataFrame, period: int = 20) -> pd.Series:
+    """Compute causal relative volume ratio: volume[t] / SMA(volume, period).
+
+    If `volume` column is absent, returns a neutral ratio of 1.0 so OHLC-only datasets
+    remain seamlessly compatible.
+    """
+    if isinstance(period, bool) or not isinstance(period, int) or period < 1:
+        raise ValueError(f"period phải là số nguyên >= 1, nhận {period!r}.")
+    if "volume" not in df.columns:
+        return pd.Series(1.0, index=df.index, dtype=float)
+
+    vol = df["volume"].astype(float)
+    avg_vol = vol.rolling(window=period, min_periods=period).mean()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = pd.Series(
+            np.where(
+                avg_vol.notna() & (avg_vol > 1e-12),
+                vol / avg_vol,
+                np.where(avg_vol.notna(), 1.0, np.nan),
+            ),
+            index=df.index,
+            dtype=float,
+        )
+    return ratio
+
+
+def breakout_range_bands(
+    df: pd.DataFrame,
+    lookback_period: int = 20,
+    atr_period: int = 14,
+    buffer_atr_mult: float = 0.25,
+    *,
+    shift: int = 1,
+) -> pd.DataFrame:
+    """Compute causal breakout consolidation bands with ATR trigger buffers."""
+    if (
+        isinstance(buffer_atr_mult, bool)
+        or not isinstance(buffer_atr_mult, (int, float))
+        or float(buffer_atr_mult) < 0.0
+    ):
+        raise ValueError(f"buffer_atr_mult phải >= 0, nhận {buffer_atr_mult!r}.")
+
+    dc = donchian_channels(df, period=lookback_period, shift=shift)
+    atr_s = atr(df, period=atr_period)
+
+    box_high = dc["upper"]
+    box_low = dc["lower"]
+    box_mid = dc["middle"]
+    box_height = box_high - box_low
+    buf = float(buffer_atr_mult)
+
+    upper_trigger = box_high + buf * atr_s
+    lower_trigger = box_low - buf * atr_s
+
+    candle_range = df["high"].astype(float) - df["low"].astype(float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        candle_atr_ratio = pd.Series(
+            np.where(
+                atr_s.notna() & (atr_s > 1e-12),
+                candle_range / atr_s,
+                np.nan,
+            ),
+            index=df.index,
+            dtype=float,
+        )
+
+    return pd.DataFrame(
+        {
+            "box_high": box_high,
+            "box_low": box_low,
+            "box_mid": box_mid,
+            "box_height": box_height,
+            "atr": atr_s,
+            "upper_trigger": upper_trigger,
+            "lower_trigger": lower_trigger,
+            "candle_atr_ratio": candle_atr_ratio,
+        },
+        index=df.index,
+    )

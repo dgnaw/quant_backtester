@@ -29,10 +29,12 @@ from .runtime import (
     StructuredLogger,
     run_headless_backtest,
 )
+from .strategies.atr_volume_breakout import AtrVolumeBreakoutStrategy
 from .strategies.donchian_breakout import DonchianBreakoutStrategy
 from .strategies.ema_trend import EmaTrendStrategy
 from .strategies.macd_momentum import MacdRocMomentumStrategy
 from .strategies.mean_reversion import MeanReversionStrategy
+from .strategies.pending_stop_breakout import PendingStopBreakoutStrategy
 from .strategies.rsi_bollinger_range import RsiBollingerRangeStrategy
 from .strategies.squeeze_momentum import VolatilitySqueezeMomentumStrategy
 from .strategies.sr_box_range import SupportResistanceBoxStrategy
@@ -55,6 +57,8 @@ __all__ = [
     "SupportResistanceBoxStrategy",
     "MacdRocMomentumStrategy",
     "VolatilitySqueezeMomentumStrategy",
+    "AtrVolumeBreakoutStrategy",
+    "PendingStopBreakoutStrategy",
     "StrategyRegistry",
     "ExecutionModelRegistry",
     "ExecutionEnvironment",
