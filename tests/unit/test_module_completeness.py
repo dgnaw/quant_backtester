@@ -261,6 +261,19 @@ MODULE_TEST_MANIFEST = [
         "integration_tests": ["tests/integration/test_production_readiness.py"],
         "required": True,
     },
+    {
+        "subsystem": "Regime-Adaptive Meta-Strategy",
+        "modules": [
+            "quant_backtester.regime.models",
+            "quant_backtester.regime.detector",
+            "quant_backtester.regime.trainer",
+            "quant_backtester.regime.adaptive_strategy",
+            "quant_backtester.regime.walk_forward",
+        ],
+        "unit_tests": ["tests/unit/test_regime_detector_and_trainer.py"],
+        "integration_tests": ["tests/integration/test_regime_adaptive_meta_strategy.py"],
+        "required": True,
+    },
 ]
 
 
@@ -293,6 +306,7 @@ def test_package_public_exports_all_exist():
         "quant_backtester.testing",
         "quant_backtester.results",
         "quant_backtester.runtime",
+        "quant_backtester.regime",
     ]
     for pkg_name in packages:
         pkg = importlib.import_module(pkg_name)

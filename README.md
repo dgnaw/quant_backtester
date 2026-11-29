@@ -16,6 +16,7 @@ Framework kiểm thử chiến lược giao dịch định lượng theo kiến 
 - **Group H – Validation (Gate 04):** Anti-Lookahead (`H1`), Warm-up Guard (`H2`), IS/OOS Split (`H3`), Rolling/Anchored Walk-Forward (`H4`), Determinism & SHA-256 Fingerprints (`H5`), Friction Stress Test (`H6`), Parameter Stability (`H7`), Market Regimes (`H8`), PSR/DSR/Overfitting (`H9`).
 - **Group I – Quality & Testing (Gate 05):** Golden Hand-Calculated Tests (`I3`), Edge-Case Matrix (`I4`), 12 Seeded Property Invariants (`I5`), Multi-Layer Determinism (`I6`), Core Coverage Report (`I7`), Docs & Examples (`I8`).
 - **Group J – Extensibility & Production Readiness:** `StrategyRegistry` & `ExecutionModelRegistry` (`J1`), Read-Only `BacktestEventHooks` (`J2`), JSON `StructuredLogger` (`J3`), Config/Result/Trade Serialization & Bundle Export (`J4`), `ParallelBacktestRunner` (`J5`), Headless `BacktestService` API (`J6`), `VersionInfo` & Data Fingerprinting (`J7`), Strict Live Execution Boundary (`J8`).
+- **Regime-Adaptive Meta-Strategy (`regime/`):** `CausalRegimeDetector` (nhận diện đa đặc trưng kèm Hysteresis chống nhiễu), `RegimeStrategyTrainer` (huấn luyện song song In-Sample trên 15 chiến lược & xuất `RegimePolicyMap` JSON), `RegimeAdaptiveStrategy` (tự động đổi chiến lược theo thị trường kèm `HOLD_UNTIL_EXIT`/`CLOSE_ON_SWITCH`), và `run_regime_adaptive_walk_forward` kiểm chứng OOS.
 
 ---
 
@@ -66,6 +67,7 @@ python -m quant_backtester.examples.run_breakout_trading_example
 python -m quant_backtester.examples.run_pullback_trading_example
 python -m quant_backtester.examples.run_gap_trading_example
 python -m quant_backtester.examples.run_scalping_trading_example
+python -m quant_backtester.examples.run_regime_adaptive_example
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --walk-forward
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy ema_trend --param fast_period=15 --param slow_period=45 --reverse-policy REVERSE
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy rsi_bollinger_range --param window=20 --param adx_max_threshold=25
