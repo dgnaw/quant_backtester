@@ -32,6 +32,8 @@ from .runtime import (
 from .strategies.donchian_breakout import DonchianBreakoutStrategy
 from .strategies.ema_trend import EmaTrendStrategy
 from .strategies.mean_reversion import MeanReversionStrategy
+from .strategies.rsi_bollinger_range import RsiBollingerRangeStrategy
+from .strategies.sr_box_range import SupportResistanceBoxStrategy
 from .strategies.registry import StrategyRegistry
 from .versioning import (
     CONFIG_SCHEMA_VERSION,
@@ -47,6 +49,8 @@ __all__ = [
     "MeanReversionStrategy",
     "EmaTrendStrategy",
     "DonchianBreakoutStrategy",
+    "RsiBollingerRangeStrategy",
+    "SupportResistanceBoxStrategy",
     "StrategyRegistry",
     "ExecutionModelRegistry",
     "ExecutionEnvironment",

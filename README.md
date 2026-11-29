@@ -8,7 +8,7 @@ Framework kiểm thử chiến lược giao dịch định lượng theo kiến 
 
 - **Group A – Core Engine:** `BacktestEngine` (`engine.py`) điều phối vòng lặp 3 pha (`OPEN → RANGE → CLOSE`), `EngineConfig` / `BacktestConfig` (`config.py`), `BacktestResult` (`models/result.py`).
 - **Group B – Market Data:** `DataValidator`, `MarketData`, `SingleAssetDataFeed`, `MultiAssetDataFeed`, `TradingCalendar`, `MissingCandleDetector` (`data/`).
-- **Group C – Strategy Interface:** `Strategy` (`VECTORIZED`, `EVENT_DRIVEN`, `BOTH`), `ParameterSchema`, `SignalTranslator`, `StrategyRegistry`, thư viện chỉ báo nhân quả (`indicators.py`) và bộ chiến lược tích hợp sẵn: `MeanReversionStrategy`, `EmaTrendStrategy`, `DonchianBreakoutStrategy` (`strategies/`).
+- **Group C – Strategy Interface:** `Strategy` (`VECTORIZED`, `EVENT_DRIVEN`, `BOTH`), `ParameterSchema`, `SignalTranslator`, `StrategyRegistry`, thư viện chỉ báo nhân quả (`indicators.py`) và bộ chiến lược tích hợp sẵn: `MeanReversionStrategy`, `EmaTrendStrategy`, `DonchianBreakoutStrategy`, `RsiBollingerRangeStrategy`, `SupportResistanceBoxStrategy` (`strategies/`).
 - **Group D – Order & Execution:** `OrderManager`, `StandardExecutionModel`, `ExecutionModelRegistry`, `LiveBrokerGateway` boundary, `SpreadModel`, `FeeModel`, `SlippageModel`, Gap & Intrabar SL/TP (`execution/`).
 - **Group E – Portfolio & Account:** `Account`, `Ledger`, `Position` (`NETTING_SINGLE`, `NETTING_SCALE_IN`), `EntryContribution`, `TradeAllocation`, `TradeRecord`, 7 bất biến `Portfolio.reconcile()` (`portfolio/`).
 - **Group F – Risk Management:** Risk-based Position Sizing, Risk Cap, Daily Loss Limit, Max Drawdown Circuit Breaker, Exposure, Margin/Leverage, Correlation & Trading Halt (`risk/`).
@@ -60,8 +60,10 @@ pip install pytest
 ```bash
 python -m quant_backtester.examples.run_full_workflow_example
 python -m quant_backtester.examples.run_trend_trading_example
+python -m quant_backtester.examples.run_range_trading_example
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --walk-forward
 python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy ema_trend --param fast_period=15 --param slow_period=45 --reverse-policy REVERSE
+python -m quant_backtester.run_backtest quant_backtester/examples/sample_ohlc.csv --strategy rsi_bollinger_range --param window=20 --param adx_max_threshold=25
 ```
 
 ### Chạy bộ kiểm thử (Gate 05)

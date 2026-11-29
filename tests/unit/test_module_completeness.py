@@ -82,6 +82,8 @@ MODULE_TEST_MANIFEST = [
             "quant_backtester.strategies.mean_reversion",
             "quant_backtester.strategies.ema_trend",
             "quant_backtester.strategies.donchian_breakout",
+            "quant_backtester.strategies.rsi_bollinger_range",
+            "quant_backtester.strategies.sr_box_range",
         ],
         "unit_tests": [
             "tests/unit/test_strategy_independence.py",
@@ -90,12 +92,14 @@ MODULE_TEST_MANIFEST = [
             "tests/unit/test_strategy_warmup.py",
             "tests/unit/test_signal_translator.py",
             "tests/unit/test_trend_strategies.py",
+            "tests/unit/test_range_strategies.py",
             "tests/test_registry.py",
         ],
         "integration_tests": [
             "tests/integration/test_strategy_integration.py",
             "tests/integration/test_strategy_modes.py",
             "tests/integration/test_trend_trading_integration.py",
+            "tests/integration/test_range_trading_integration.py",
         ],
         "required": True,
     },

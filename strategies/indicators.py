@@ -168,3 +168,143 @@ def donchian_channels(
         },
         index=df.index,
     )
+
+
+def rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    """Compute Wilder's Relative Strength Index (0..100, strictly causal)."""
+    if isinstance(period, bool) or not isinstance(period, int) or period < 1:
+        raise ValueError(f"period phải là số nguyên >= 1, nhận {period!r}.")
+    s = series.astype(float)
+    delta = s.diff()
+    gain = delta.clip(lower=0.0)
+    loss = (-delta).clip(lower=0.0)
+    if len(s) > 0:
+        gain.iloc[0] = np.nan
+        loss.iloc[0] = np.nan
+
+    alpha = 1.0 / float(period)
+    avg_gain = gain.ewm(alpha=alpha, adjust=False, min_periods=period).mean()
+    avg_loss = loss.ewm(alpha=alpha, adjust=False, min_periods=period).mean()
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        valid = avg_gain.notna() & avg_loss.notna()
+        flat_mask = valid & (avg_gain <= 1e-12) & (avg_loss <= 1e-12)
+        all_gain_mask = valid & (avg_loss <= 1e-12) & (avg_gain > 1e-12)
+        rs = avg_gain / avg_loss
+        raw_rsi = 100.0 - (100.0 / (1.0 + rs))
+        result = pd.Series(np.nan, index=s.index, dtype=float)
+        result = result.where(~valid, raw_rsi)
+        result = result.where(~all_gain_mask, 100.0)
+        result = result.where(~flat_mask, 50.0)
+    return result
+
+
+def stochastic(
+    df: pd.DataFrame,
+    k_period: int = 14,
+    d_period: int = 3,
+) -> pd.DataFrame:
+    """Compute causal Stochastic Oscillator (`percent_k`, `percent_d`) in [0, 100]."""
+    if isinstance(k_period, bool) or not isinstance(k_period, int) or k_period < 1:
+        raise ValueError(f"k_period phải là số nguyên >= 1, nhận {k_period!r}.")
+    if isinstance(d_period, bool) or not isinstance(d_period, int) or d_period < 1:
+        raise ValueError(f"d_period phải là số nguyên >= 1, nhận {d_period!r}.")
+    required = {"high", "low", "close"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Thiếu cột OHLC bắt buộc để tính Stochastic: {sorted(missing)}")
+
+    high = df["high"].astype(float)
+    low = df["low"].astype(float)
+    close = df["close"].astype(float)
+
+    lowest_low = low.rolling(window=k_period, min_periods=k_period).min()
+    highest_high = high.rolling(window=k_period, min_periods=k_period).max()
+    denom = highest_high - lowest_low
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        valid = lowest_low.notna() & highest_high.notna()
+        percent_k = pd.Series(
+            np.where(
+                valid & (denom > 1e-12),
+                100.0 * ((close - lowest_low) / denom),
+                np.where(valid, 50.0, np.nan),
+            ),
+            index=df.index,
+            dtype=float,
+        ).clip(lower=0.0, upper=100.0)
+
+    percent_d = percent_k.rolling(window=d_period, min_periods=d_period).mean()
+    return pd.DataFrame(
+        {
+            "percent_k": percent_k,
+            "percent_d": percent_d,
+        },
+        index=df.index,
+    )
+
+
+def bollinger_bands(
+    series: pd.Series,
+    period: int = 20,
+    std_multiplier: float = 2.0,
+) -> pd.DataFrame:
+    """Compute causal Bollinger Bands (`middle`, `upper`, `lower`, `std`, `bandwidth`)."""
+    if isinstance(period, bool) or not isinstance(period, int) or period < 2:
+        raise ValueError(f"period phải là số nguyên >= 2, nhận {period!r}.")
+    if isinstance(std_multiplier, bool) or not isinstance(std_multiplier, (int, float)) or float(std_multiplier) <= 0.0:
+        raise ValueError(f"std_multiplier phải > 0, nhận {std_multiplier!r}.")
+
+    s = series.astype(float)
+    middle = s.rolling(window=period, min_periods=period).mean()
+    std = s.rolling(window=period, min_periods=period).std(ddof=1)
+    upper = middle + float(std_multiplier) * std
+    lower = middle - float(std_multiplier) * std
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        bandwidth = pd.Series(
+            np.where(
+                middle.notna() & (middle.abs() > 1e-12),
+                (upper - lower) / middle.abs(),
+                np.nan,
+            ),
+            index=s.index,
+            dtype=float,
+        )
+
+    return pd.DataFrame(
+        {
+            "middle": middle,
+            "upper": upper,
+            "lower": lower,
+            "std": std,
+            "bandwidth": bandwidth,
+        },
+        index=s.index,
+    )
+
+
+def keltner_channels(
+    df: pd.DataFrame,
+    ema_period: int = 20,
+    atr_period: int = 14,
+    atr_multiplier: float = 1.5,
+) -> pd.DataFrame:
+    """Compute causal Keltner Channels (`middle`, `upper`, `lower`) via EMA +/- mult * ATR."""
+    if isinstance(atr_multiplier, bool) or not isinstance(atr_multiplier, (int, float)) or float(atr_multiplier) <= 0.0:
+        raise ValueError(f"atr_multiplier phải > 0, nhận {atr_multiplier!r}.")
+    if "close" not in df.columns:
+        raise ValueError("Thiếu cột 'close' để tính Keltner Channels.")
+
+    middle = ema(df["close"], period=ema_period)
+    atr_series = atr(df, period=atr_period)
+    upper = middle + float(atr_multiplier) * atr_series
+    lower = middle - float(atr_multiplier) * atr_series
+    return pd.DataFrame(
+        {
+            "middle": middle,
+            "upper": upper,
+            "lower": lower,
+        },
+        index=df.index,
+    )

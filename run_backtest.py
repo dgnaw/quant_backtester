@@ -69,6 +69,17 @@ def _default_walk_forward_grid(strategy_name: str) -> dict[str, list[Any]] | Non
             "entry_period": [15, 25],
             "exit_period": [8, 12],
         }
+    if strategy_name == "rsi_bollinger_range":
+        return {
+            "window": [16, 20],
+            "rsi_oversold": [25.0, 30.0],
+            "adx_max_threshold": [20.0, 25.0],
+        }
+    if strategy_name == "sr_box_range":
+        return {
+            "lookback_period": [20, 30],
+            "touch_zone_pct": [0.15, 0.25],
+        }
     return None
 
 
