@@ -78,7 +78,10 @@ MODULE_TEST_MANIFEST = [
             "quant_backtester.strategies.parameters",
             "quant_backtester.strategies.registry",
             "quant_backtester.strategies.translator",
+            "quant_backtester.strategies.indicators",
             "quant_backtester.strategies.mean_reversion",
+            "quant_backtester.strategies.ema_trend",
+            "quant_backtester.strategies.donchian_breakout",
         ],
         "unit_tests": [
             "tests/unit/test_strategy_independence.py",
@@ -86,9 +89,14 @@ MODULE_TEST_MANIFEST = [
             "tests/unit/test_strategy_params_and_state.py",
             "tests/unit/test_strategy_warmup.py",
             "tests/unit/test_signal_translator.py",
+            "tests/unit/test_trend_strategies.py",
             "tests/test_registry.py",
         ],
-        "integration_tests": ["tests/integration/test_strategy_integration.py", "tests/integration/test_strategy_modes.py"],
+        "integration_tests": [
+            "tests/integration/test_strategy_integration.py",
+            "tests/integration/test_strategy_modes.py",
+            "tests/integration/test_trend_trading_integration.py",
+        ],
         "required": True,
     },
     {

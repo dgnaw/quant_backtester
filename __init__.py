@@ -29,6 +29,8 @@ from .runtime import (
     StructuredLogger,
     run_headless_backtest,
 )
+from .strategies.donchian_breakout import DonchianBreakoutStrategy
+from .strategies.ema_trend import EmaTrendStrategy
 from .strategies.mean_reversion import MeanReversionStrategy
 from .strategies.registry import StrategyRegistry
 from .versioning import (
@@ -43,6 +45,8 @@ __all__ = [
     "EngineConfig",
     "BacktestEngine",
     "MeanReversionStrategy",
+    "EmaTrendStrategy",
+    "DonchianBreakoutStrategy",
     "StrategyRegistry",
     "ExecutionModelRegistry",
     "ExecutionEnvironment",

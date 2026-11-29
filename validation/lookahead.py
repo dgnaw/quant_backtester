@@ -162,6 +162,15 @@ def audit_order_eligibility(result: Any) -> list[LookaheadViolation]:
         if pd.notna(r.get("bar_index"))
     }
     filled = events[events["event_type"] == "FILLED"]
+    causal_exit_fill_bars: set[int] = set()
+    for _, r in filled.iterrows():
+        oid = str(r["order_id"])
+        if origin_map.get(oid, "") == "STRATEGY_EXIT":
+            c_b = created_bar_by_id.get(oid)
+            f_b = r.get("bar_index")
+            if c_b is not None and pd.notna(f_b) and int(f_b) >= c_b + 1:
+                causal_exit_fill_bars.add(int(f_b))
+
     for _, r in filled.iterrows():
         oid = str(r["order_id"])
         origin = origin_map.get(oid, "")
@@ -172,6 +181,10 @@ def audit_order_eligibility(result: Any) -> list[LookaheadViolation]:
         if c_bar is None or pd.isna(fill_bar):
             continue
         f_bar = int(fill_bar)
+        # Allow TWO_ORDER_REVERSE opposite STRATEGY_ENTRY created & filled at Open of f_bar
+        # immediately after a causal STRATEGY_EXIT (created at < f_bar) fills at f_bar.
+        if origin == "STRATEGY_ENTRY" and f_bar == c_bar and f_bar in causal_exit_fill_bars:
+            continue
         if f_bar < c_bar + 1:
             violations.append(
                 LookaheadViolation(

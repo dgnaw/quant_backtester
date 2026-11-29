@@ -29,6 +29,11 @@ DIRECTIVE_COLUMNS = (
     "expire_after_bars",
 )
 
+STRING_DIRECTIVE_COLUMNS = (
+    "order_type",
+    "time_in_force",
+)
+
 
 def _is_valid_number(val: Any) -> bool:
     if val is None or pd.isna(val):
@@ -68,6 +73,7 @@ def frame_to_signals(data: StrategySignals | pd.DataFrame, symbol: str) -> list[
 
     signals: list[Signal] = []
     present_directive_cols = [c for c in DIRECTIVE_COLUMNS if c in df.columns]
+    present_str_directive_cols = [c for c in STRING_DIRECTIVE_COLUMNS if c in df.columns]
 
     for idx, row in df.iterrows():
         raw_time = row["time"]
@@ -116,6 +122,12 @@ def frame_to_signals(data: StrategySignals | pd.DataFrame, symbol: str) -> list[
             val = row[col]
             if _is_valid_number(val):
                 directives[col] = float(val)
+        for col in present_str_directive_cols:
+            sval = row[col]
+            if sval is not None and not pd.isna(sval):
+                s_clean = str(sval).strip()
+                if s_clean:
+                    directives[col] = s_clean
 
         meta: dict[str, Any] = {
             "directives": directives,
