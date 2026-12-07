@@ -107,3 +107,16 @@ python -m quant_backtester.testing.coverage_runner
 - Báo cáo kiểm toán hợp đồng: [GROUP_I_AUDIT.md](GROUP_I_AUDIT.md)
 - Đặc tả kiến trúc & Checklist nghiệm thu: [BACKTEST_CHECKLIST_AND_SPEC.md](BACKTEST_CHECKLIST_AND_SPEC.md)
 - Báo cáo độ phủ phần Core: [COVERAGE_REPORT.md](COVERAGE_REPORT.md)
+
+---
+
+## Giao Diện Web Terminal (`QuantBacktester Pro`)
+
+Hệ thống tích hợp sẵn Web UI (OLED Dark Mode, TradingView Lightweight Charts, kết nối toàn bộ 15 chiến lược, Regime Auto-Bot và Walk-Forward OOS) chạy trực tiếp trên Flask:
+
+```powershell
+$env:PYTHONPATH="."; python -m quant_backtester.web --host 127.0.0.1 --port 5000
+```
+
+Mở trình duyệt tại `http://127.0.0.1:5000` để sử dụng 5 màn hình: **Backtest Lab**, **Regime Auto-Bot**, **Walk-Forward OOS**, **15 Chiến Lược**, và **Lịch Sử Chạy**.
+

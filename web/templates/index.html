@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuantBacktester Pro — Quantitative Research & Regime Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" defer></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Chuyển tới nội dung chính</a>
+
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <i data-lucide="activity"></i>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">QuantBacktester</span>
+          <span class="brand-sub">PRO TERMINAL · v{{ engine_version }}</span>
+        </div>
+        <button
+          type="button"
+          class="icon-btn mobile-only"
+          id="close-sidebar-btn"
+          aria-label="Đóng thanh điều hướng"
+        >
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <nav class="nav-list" role="navigation">
+        <div class="nav-group-label">NGHIÊN CỨU &amp; MÔ PHỎNG</div>
+        <button type="button" class="nav-item active" data-route="lab">
+          <i data-lucide="candlestick-chart" aria-hidden="true"></i>
+          <span>Backtest Lab</span>
+        </button>
+        <button type="button" class="nav-item" data-route="regime">
+          <i data-lucide="cpu" aria-hidden="true"></i>
+          <span>Regime Auto-Bot</span>
+          <span class="nav-pill">AI</span>
+        </button>
+        <button type="button" class="nav-item" data-route="walk-forward">
+          <i data-lucide="git-branch" aria-hidden="true"></i>
+          <span>Walk-Forward OOS</span>
+        </button>
+        <button type="button" class="nav-item" data-route="live-signal">
+          <i data-lucide="radio" aria-hidden="true"></i>
+          <span>Live Signal</span>
+          <span class="nav-pill">LIVE</span>
+        </button>
+
+        <div class="nav-group-label">THƯ VIỆN &amp; NHẬT KÝ</div>
+        <button type="button" class="nav-item" data-route="strategies">
+          <i data-lucide="layers" aria-hidden="true"></i>
+          <span>15 Chiến Lược</span>
+        </button>
+        <button type="button" class="nav-item" data-route="history">
+          <i data-lucide="history" aria-hidden="true"></i>
+          <span>Lịch Sử Chạy</span>
+          <span class="nav-count" id="history-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="dataset-widget">
+          <div class="dataset-widget-header">
+            <span class="label-xs">NGUỒN DỮ LIỆU CHUNG</span>
+            <label for="csv-upload-input" class="upload-trigger" title="Tải lên tệp CSV OHLCV">
+              <i data-lucide="upload" aria-hidden="true"></i>
+              <span>CSV</span>
+            </label>
+            <input type="file" id="csv-upload-input" accept=".csv" class="sr-only" />
+          </div>
+          <select id="global-dataset-select" class="input-select" aria-label="Chọn bộ dữ liệu OHLCV"></select>
+          <div class="dataset-meta" id="global-dataset-meta">Đang tải danh sách dữ liệu...</div>
+          <button type="button" id="open-mt5-modal-btn" class="btn btn-secondary btn-sm btn-full">
+            <i data-lucide="refresh-cw" aria-hidden="true"></i>
+            <span>Cập Nhật Giá MT5</span>
+          </button>
+        </div>
+        <div class="shortcut-hint">
+          <kbd>Ctrl</kbd> + <kbd>Enter</kbd> để chạy mô phỏng
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="icon-btn mobile-only"
+            id="open-sidebar-btn"
+            aria-label="Mở thanh điều hướng"
+          >
+            <i data-lucide="menu"></i>
+          </button>
+          <div>
+            <h1 class="page-title" id="page-title">Single Backtest Lab</h1>
+            <p class="page-subtitle" id="page-subtitle">
+              Kiểm thử chiến lược đơn lẻ với kiểm toán chống nhìn trước (Anti-Lookahead)
+            </p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="status-chip" id="engine-status-chip">
+            <span class="status-dot"></span>
+            <span id="engine-status-text">Engine Sẵn Sàng</span>
+          </div>
+        </div>
+      </header>
+
+      <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <!-- Active view rendered here -->
+      </main>
+    </div>
+  </div>
+
+  <!-- MT5 Update Modal -->
+  <div id="mt5-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mt5-modal-title" hidden>
+    <div class="modal-card">
+      <div class="panel-header" style="margin-bottom: 10px;">
+        <h2 class="panel-title" id="mt5-modal-title">
+          <i data-lucide="database"></i> Cập Nhật Dữ Liệu Giá Từ MetaTrader 5
+        </h2>
+        <button type="button" class="icon-btn" id="close-mt5-modal-btn" aria-label="Đóng hộp thoại">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="mt5-status-banner" class="dataset-meta" style="margin-bottom: 10px;">
+        Đang kiểm tra trạng thái MT5...
+      </div>
+      <div class="stack">
+        <label class="checkbox-row">
+          <input type="checkbox" id="mt5-include-missing" checked />
+          <span id="mt5-missing-label">Tạo &amp; tải thêm các bảng khung thời gian còn thiếu (XAUUSD_M5/D1, GBPUSD_H1/D1, USDJPY_H1/D1)</span>
+        </label>
+        <div class="field">
+          <label for="mt5-custom-tables">Thêm bảng tùy chỉnh khác (tùy chọn, cách nhau bằng dấu phẩy)</label>
+          <input id="mt5-custom-tables" type="text" class="input-text" placeholder="Ví dụ: BTCUSD_H1, US30_M15" />
+        </div>
+        <div class="row" style="justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary btn-sm" id="cancel-mt5-modal-btn">Đóng</button>
+          <button type="button" class="btn btn-primary btn-sm" id="run-mt5-update-btn">
+            <i data-lucide="download-cloud"></i>
+            <span>Bắt Đầu Cập Nhật MT5</span>
+          </button>
+        </div>
+        <div id="mt5-results-wrap" class="table-wrap" style="max-height: 280px; overflow-y: auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

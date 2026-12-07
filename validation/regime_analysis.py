@@ -182,21 +182,27 @@ def _aggregate_regime_stats(
     merged: pd.DataFrame,
     trades_df: pd.DataFrame,
     regime_col: str,
+    trade_attribution: str = "EXIT_TIME",
 ) -> pd.DataFrame:
     if merged.empty:
         return pd.DataFrame(columns=REGIME_STATS_COLUMNS)
 
+    attr_mode = str(trade_attribution).strip().upper()
+    if attr_mode not in {"EXIT_TIME", "ENTRY_TIME"}:
+        raise ValueError(f"trade_attribution '{trade_attribution}' không hợp lệ. Chọn 'EXIT_TIME' hoặc 'ENTRY_TIME'.")
+    time_col = "entry_time" if attr_mode == "ENTRY_TIME" else "exit_time"
+
     total_bars = len(merged)
-    has_trades = isinstance(trades_df, pd.DataFrame) and not trades_df.empty and "exit_time" in trades_df.columns
+    has_trades = isinstance(trades_df, pd.DataFrame) and not trades_df.empty and time_col in trades_df.columns
     if has_trades:
-        t_work = trades_df[trades_df["exit_time"].notna()].copy()
-        t_work["_exit_dt"] = pd.to_datetime(t_work["exit_time"])
-        # Gán Regime cho mỗi Trade theo quy tắc Exit Time khớp với mốc nến gần nhất <= exit_time
+        t_work = trades_df[trades_df[time_col].notna()].copy()
+        t_work["_attr_dt"] = pd.to_datetime(t_work[time_col])
+        # Gán Regime cho mỗi Trade theo mốc thời gian (Entry hoặc Exit) khớp nến gần nhất <= timestamp
         bar_map = merged[["_time_dt", regime_col]].sort_values("_time_dt")
         t_work = pd.merge_asof(
-            t_work.sort_values("_exit_dt"),
-            bar_map.rename(columns={"_time_dt": "_exit_dt", regime_col: "_trade_regime"}),
-            on="_exit_dt",
+            t_work.sort_values("_attr_dt"),
+            bar_map.rename(columns={"_time_dt": "_attr_dt", regime_col: "_trade_regime"}),
+            on="_attr_dt",
             direction="backward",
         )
     else:
@@ -235,7 +241,7 @@ def _aggregate_regime_stats(
                 "win_rate_pct": float(t_stats["win_rate_pct"]),
                 "net_pnl": float(t_stats["total_net_pnl"]),
                 "profit_factor": float(t_stats["profit_factor"]),
-                "trade_attribution_method": "EXIT_TIME",
+                "trade_attribution_method": attr_mode,
             }
         )
     return pd.DataFrame(rows, columns=REGIME_STATS_COLUMNS)

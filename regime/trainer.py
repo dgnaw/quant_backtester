@@ -50,7 +50,17 @@ def default_strategy_candidates(preset: str = "core_7") -> list[CandidateStrateg
             CandidateStrategySpec("gap_and_go", "gap_and_go", {"atr_period": 14, "min_gap_atr": 0.5}, "GAP"),
             CandidateStrategySpec("scalp_wick_limit", "wick_rejection_scalper", {"vwap_period": 16, "max_holding_bars": 3}, "SCALPING"),
         ]
-    raise ValueError(f"Preset '{preset}' không hợp lệ. Chọn 'core_7' hoặc 'all_15'.")
+    if key == "xauusd_m15":
+        return [
+            CandidateStrategySpec("trend_ema", "ema_trend", {"fast_period": 12, "slow_period": 36, "adx_threshold": 18.0}, "TREND"),
+            CandidateStrategySpec("pullback_ema_rsi", "ema_rsi_pullback", {"fast_period": 12, "slow_period": 36, "rsi_period": 3, "adx_min_threshold": 15.0}, "PULLBACK"),
+            CandidateStrategySpec("pullback_limit_ema", "limit_ema_pullback", {"fast_period": 12, "slow_period": 36, "expire_after_bars": 3}, "PULLBACK"),
+            CandidateStrategySpec("breakout_atr_vol", "atr_volume_breakout", {"lookback_period": 16, "min_candle_atr": 1.0, "min_volume_ratio": 1.0}, "BREAKOUT"),
+            CandidateStrategySpec("breakout_pending_stop", "pending_stop_breakout", {"box_period": 14, "expire_after_bars": 3}, "BREAKOUT"),
+            CandidateStrategySpec("momentum_macd", "macd_momentum", {"fast_period": 10, "slow_period": 24, "roc_threshold": 0.2}, "MOMENTUM"),
+            CandidateStrategySpec("range_rsi_bb", "rsi_bollinger_range", {"window": 20, "std_multiplier": 1.8, "adx_max_threshold": 28.0}, "RANGE"),
+        ]
+    raise ValueError(f"Preset '{preset}' không hợp lệ. Chọn 'core_7', 'all_15', hoặc 'xauusd_m15'.")
 
 
 @dataclass(frozen=True)
@@ -172,7 +182,9 @@ class RegimeStrategyTrainer:
                 how="inner",
             )
 
-            reg_stats = _aggregate_regime_stats(merged, res.trades, "stable_regime")
+            # Use ENTRY_TIME attribution during training so the strategy that opens
+            # a trade inside regime R owns its PnL & Profit Factor.
+            reg_stats = _aggregate_regime_stats(merged, res.trades, "stable_regime", trade_attribution="ENTRY_TIME")
             for _, r in reg_stats.iterrows():
                 reg_name = str(r["regime"])
                 if reg_name == MarketRegime.UNKNOWN.value:
@@ -187,13 +199,14 @@ class RegimeStrategyTrainer:
                         "family": spec.family,
                         "score": score,
                         "trades": int(r["trades"]),
+                        "net_pnl": float(r["net_pnl"]),
                         "regime_return_pct": float(r["regime_return_pct"]),
                         "profit_factor": float(r["profit_factor"]) if math.isfinite(float(r["profit_factor"])) else 0.0,
                         "max_drawdown_pct": float(r["max_drawdown_pct"]),
                     }
                 )
 
-            t_stats = _aggregate_regime_stats(merged, res.trades, "trend_regime")
+            t_stats = _aggregate_regime_stats(merged, res.trades, "trend_regime", trade_attribution="ENTRY_TIME")
             for _, r in t_stats.iterrows():
                 t_name = str(r["regime"])
                 if t_name == MarketRegime.UNKNOWN.value:
@@ -208,6 +221,7 @@ class RegimeStrategyTrainer:
                         "family": spec.family,
                         "score": score,
                         "trades": int(r["trades"]),
+                        "net_pnl": float(r["net_pnl"]),
                         "regime_return_pct": float(r["regime_return_pct"]),
                         "profit_factor": float(r["profit_factor"]) if math.isfinite(float(r["profit_factor"])) else 0.0,
                         "max_drawdown_pct": float(r["max_drawdown_pct"]),
@@ -237,35 +251,51 @@ class RegimeStrategyTrainer:
         policy_by_regime: dict[str, RegimePolicyEntry] = {}
         t_cfg = self.trainer_config
 
-        def _pick_best(sub_df: pd.DataFrame) -> pd.Series | None:
+        def _pick_best(sub_df: pd.DataFrame) -> tuple[pd.Series | None, str]:
+            """Return (best_row, status) where status is 'OK', 'INSUFFICIENT_TRADES', or 'CASH_REJECTED'."""
             if sub_df.empty:
-                return None
+                return None, "INSUFFICIENT_TRADES"
             qualified = sub_df[sub_df["trades"] >= int(t_cfg.min_trades_per_regime)]
             if qualified.empty:
-                return None
+                return None, "INSUFFICIENT_TRADES"
+            if t_cfg.allow_cash_regime:
+                min_score = float(t_cfg.min_score_to_trade)
+                passing = qualified[qualified["score"] >= min_score]
+                if min_score >= 0.0:
+                    # When requiring non-negative edge, do not let pf_bonus push a net-losing
+                    # candidate past the CASH gate.
+                    passing = passing[
+                        (passing["regime_return_pct"] >= 0.0)
+                        & ((passing["trades"] == 0) | (passing["net_pnl"] > 0.0))
+                    ]
+                if passing.empty:
+                    return None, "CASH_REJECTED"
+                qualified = passing
             qualified = qualified.sort_values(
                 by=["score", "regime_return_pct", "candidate_id"],
                 ascending=[False, False, True],
             )
-            best = qualified.iloc[0]
-            if t_cfg.allow_cash_regime and float(best["score"]) < float(t_cfg.min_score_to_trade):
-                return None
-            return best
+            return qualified.iloc[0], "OK"
 
         for reg in target_regimes:
             sub = training_table[training_table["regime"] == reg] if not training_table.empty else pd.DataFrame()
-            best = _pick_best(sub)
+            best, status = _pick_best(sub)
             reason = "SELECTED_IN_SAMPLE"
 
-            if best is None and t_cfg.fallback_to_trend_regime and not trend_table.empty:
+            # Only fallback to parent trend regime when this sub-regime had insufficient
+            # trade samples — NEVER bypass an explicit CASH gate rejection.
+            if best is None and status == "INSUFFICIENT_TRADES" and t_cfg.fallback_to_trend_regime and not trend_table.empty:
                 parent_t = _parent_trend_regime(reg)
                 if parent_t is not None:
                     sub_parent = trend_table[trend_table["regime"] == parent_t]
-                    best = _pick_best(sub_parent)
+                    best, parent_status = _pick_best(sub_parent)
                     if best is not None:
                         reason = f"FALLBACK_FROM_{parent_t}"
+                    elif parent_status == "CASH_REJECTED":
+                        status = "CASH_REJECTED"
 
             if best is None:
+                cash_reason = "CASH_BELOW_MIN_SCORE" if status == "CASH_REJECTED" else "CASH_NO_QUALIFIED_STRATEGY"
                 policy_by_regime[reg] = RegimePolicyEntry(
                     regime=reg,
                     selected_candidate_id=None,
@@ -277,7 +307,7 @@ class RegimeStrategyTrainer:
                     train_return_pct=0.0,
                     train_profit_factor=0.0,
                     train_max_drawdown_pct=0.0,
-                    reason="CASH_NO_QUALIFIED_STRATEGY",
+                    reason=cash_reason,
                 )
             else:
                 spec = spec_by_id[str(best["candidate_id"])]

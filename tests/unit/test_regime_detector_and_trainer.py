@@ -166,3 +166,69 @@ def test_regime_strategy_trainer_policy_selection_cash_gate_and_json_persistence
     # Presets verification
     assert len(default_strategy_candidates("core_7")) == 7
     assert len(default_strategy_candidates("all_15")) == 15
+    assert len(default_strategy_candidates("xauusd_m15")) == 7
+
+
+def test_trainer_entry_time_attribution_and_cash_gate_no_fallback_bypass() -> None:
+    """Verify ENTRY_TIME attribution and that CASH gate rejection is never bypassed by fallback."""
+    from quant_backtester.validation.regime_analysis import _aggregate_regime_stats
+
+    times = pd.date_range("2025-01-01", periods=6, freq="1h", tz="UTC")
+    merged = pd.DataFrame(
+        {
+            "_time_dt": times,
+            "stable_regime": ["BULL_LOW_VOL", "BULL_LOW_VOL", "BULL_LOW_VOL", "BEAR_LOW_VOL", "BEAR_LOW_VOL", "BEAR_LOW_VOL"],
+            "twr_return": [0.01, 0.01, 0.0, -0.005, 0.0, 0.0],
+        }
+    )
+    # Trade entered in BULL_LOW_VOL and exited in BEAR_LOW_VOL
+    trades = pd.DataFrame(
+        [
+            {
+                "entry_time": times[1],
+                "exit_time": times[4],
+                "net_pnl": 150.0,
+                "return_pct": 1.5,
+            }
+        ]
+    )
+
+    stats_entry = _aggregate_regime_stats(merged, trades, "stable_regime", trade_attribution="ENTRY_TIME")
+    bull_row = stats_entry[stats_entry["regime"] == "BULL_LOW_VOL"].iloc[0]
+    bear_row = stats_entry[stats_entry["regime"] == "BEAR_LOW_VOL"].iloc[0]
+    assert int(bull_row["trades"]) == 1
+    assert float(bull_row["net_pnl"]) == pytest.approx(150.0)
+    assert int(bear_row["trades"]) == 0
+    assert bull_row["trade_attribution_method"] == "ENTRY_TIME"
+
+    # Under default min_score_to_trade >= 0.0 with allow_cash_regime=True,
+    # no selected non-CASH regime may have negative train_return_pct or PF < 1.0,
+    # and an explicit CASH rejection must not be bypassed by FALLBACK_FROM_*.
+    df = _make_multi_regime_ohlc()
+    candidates = [
+        CandidateStrategySpec("ema_trend_fast", "ema_trend", {"fast_period": 6, "slow_period": 18, "adx_threshold": 15.0}, "TREND"),
+        CandidateStrategySpec("range_rsi_bb", "rsi_bollinger_range", {"window": 12, "std_multiplier": 1.4, "rsi_period": 6, "rsi_oversold": 38.0, "rsi_overbought": 62.0, "adx_period": 7, "adx_max_threshold": 45.0}, "RANGE"),
+    ]
+    det_cfg = RegimeDetectorConfig(
+        trend_window=15,
+        vol_window=15,
+        adx_period=7,
+        min_vol_history=5,
+        min_confirm_bars=2,
+        granularity=RegimeGranularity.COMBINED,
+    )
+    trn_cfg = RegimeTrainerConfig(
+        objective="COMPOSITE",
+        min_trades_per_regime=1,
+        min_score_to_trade=0.0,
+        allow_cash_regime=True,
+        fallback_to_trend_regime=True,
+    )
+    cfg = EngineConfig(risk=RiskConfig(stop_loss_pct=0.05, take_profit_pct=0.15))
+    policy = RegimeStrategyTrainer(det_cfg, trn_cfg).fit(df, candidates=candidates, engine_config=cfg)
+    for entry in policy.policy_by_regime.values():
+        if not entry.is_cash:
+            assert entry.train_return_pct >= 0.0
+            assert entry.score >= 0.0
+            if entry.train_trades > 0:
+                assert entry.train_profit_factor >= 1.0

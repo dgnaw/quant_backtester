@@ -1,0 +1,302 @@
+"""Integration tests for QuantBacktester Pro Flask Web API & SPA."""
+
+from __future__ import annotations
+
+import io
+import pandas as pd
+
+from quant_backtester.web import create_app
+
+
+def _make_client():
+    app = create_app()
+    app.config["TESTING"] = True
+    return app.test_client()
+
+
+def test_web_spa_shell_and_health_and_strategies() -> None:
+    client = _make_client()
+
+    r_home = client.get("/")
+    assert r_home.status_code == 200
+    assert b"QuantBacktester" in r_home.data
+    assert b"lightweight-charts" in r_home.data
+
+    r_health = client.get("/api/health")
+    assert r_health.status_code == 200
+    body = r_health.get_json()
+    assert body["ok"] is True
+    assert body["strategies_count"] >= 15
+
+    r_strats = client.get("/api/strategies")
+    assert r_strats.status_code == 200
+    strats = r_strats.get_json()["strategies"]
+    names = {s["name"] for s in strats}
+    assert "ema_trend" in names
+    assert "rsi_bollinger_range" in names
+    assert "vwap_ema_scalper" in names
+    ema_meta = next(s for s in strats if s["name"] == "ema_trend")
+    assert len(ema_meta["parameters"]) >= 2
+
+
+def test_web_datasets_list_and_csv_upload_validation() -> None:
+    client = _make_client()
+
+    r_ds = client.get("/api/datasets")
+    assert r_ds.status_code == 200
+    ds_list = r_ds.get_json()["datasets"]
+    assert any(d["dataset_id"] == "synthetic_multi_regime_360" for d in ds_list)
+
+    # Valid CSV upload
+    times = pd.date_range("2025-02-01", periods=40, freq="1h", tz="UTC")
+    csv_buf = io.StringIO()
+    pd.DataFrame(
+        {
+            "time": times,
+            "open": [100.0 + i * 0.2 for i in range(40)],
+            "high": [101.0 + i * 0.2 for i in range(40)],
+            "low": [99.0 + i * 0.2 for i in range(40)],
+            "close": [100.5 + i * 0.2 for i in range(40)],
+            "volume": [1000.0] * 40,
+        }
+    ).to_csv(csv_buf, index=False)
+
+    r_up = client.post(
+        "/api/datasets/upload",
+        data={"file": (io.BytesIO(csv_buf.getvalue().encode("utf-8")), "custom_test.csv")},
+        content_type="multipart/form-data",
+    )
+    assert r_up.status_code == 200
+    up_meta = r_up.get_json()["dataset"]
+    assert up_meta["bars"] == 40
+    assert up_meta["dataset_id"].startswith("upload:")
+
+    # Invalid CSV (missing required columns)
+    r_bad = client.post(
+        "/api/datasets/upload",
+        data={"file": (io.BytesIO(b"foo,bar\n1,2\n"), "bad.csv")},
+        content_type="multipart/form-data",
+    )
+    assert r_bad.status_code == 400
+    assert r_bad.get_json()["ok"] is False
+
+
+def test_web_single_backtest_and_history_recording() -> None:
+    client = _make_client()
+    r = client.post(
+        "/api/backtest/run",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "max_bars": 180,
+            "strategy_name": "ema_trend",
+            "strategy_params": {"fast_period": 8, "slow_period": 21, "adx_threshold": 15.0},
+            "run_lookahead_audit": True,
+            "engine_config": {"initial_balance": 10000.0, "stop_loss_pct": 0.05, "take_profit_pct": 0.12},
+        },
+    )
+    assert r.status_code == 200
+    data = r.get_json()["data"]
+    assert data["bars"] == 180
+    assert len(data["candles"]) == 180
+    assert len(data["equity_series"]) == 180
+    assert data["lookahead_audit"]["status"] != "FAIL"
+    run_id = data["run_id"]
+
+    r_hist = client.get("/api/history")
+    assert r_hist.status_code == 200
+    assert any(h["run_id"] == run_id for h in r_hist.get_json()["history"])
+
+    r_det = client.get(f"/api/history/{run_id}")
+    assert r_det.status_code == 200
+    assert r_det.get_json()["item"]["run_id"] == run_id
+
+
+def test_web_regime_train_and_walk_forward_endpoints() -> None:
+    client = _make_client()
+
+    r_reg = client.post(
+        "/api/regime/train-and-run",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "max_bars": 240,
+            "train_ratio": 0.6,
+            "preset": "core_7",
+            "transition_policy": "HOLD_UNTIL_EXIT",
+            "engine_config": {"fee_rate": 0.0001, "slippage_rate": 0.0001, "stop_loss_pct": 0.05, "take_profit_pct": 0.12},
+            "detector_config": {"granularity": "TREND_ONLY", "min_confirm_bars": 2},
+            "trainer_config": {"min_trades_per_regime": 1, "min_score_to_trade": -50.0},
+        },
+    )
+    assert r_reg.status_code == 200
+    rdata = r_reg.get_json()["data"]
+    assert rdata["train_bars"] == 144
+    assert rdata["oos_bars"] == 96
+    assert len(rdata["equity_series"]) == 96
+    assert rdata["oos_metrics"]["evaluation_bars"] == 96
+    assert len(rdata["policy_summary"]) >= 1
+    assert len(rdata["regime_series"]) == 240
+    assert "policy_by_regime" in rdata["policy_map"]
+
+    r_wf = client.post(
+        "/api/walk-forward/run",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "max_bars": 240,
+            "preset": "core_7",
+            "mode": "ROLLING",
+            "folds": 2,
+            "train_bars": 90,
+            "test_bars": 60,
+            "detector_config": {"granularity": "TREND_ONLY", "min_confirm_bars": 2},
+            "trainer_config": {"min_trades_per_regime": 1, "min_score_to_trade": -50.0},
+        },
+    )
+    assert r_wf.status_code == 200
+    wdata = r_wf.get_json()["data"]
+    assert wdata["status"] == "PASS"
+    assert len(wdata["folds"]) == 2
+    assert any(b["strategy_id"] == "REGIME_ADAPTIVE_BOT" for b in wdata["benchmarks"])
+
+
+def test_serialize_trades_preserves_short_direction_column() -> None:
+    from quant_backtester.web.service_adapter import _serialize_trades_and_markers
+
+    df_trades = pd.DataFrame(
+        [
+            {
+                "direction": "SHORT",
+                "entry_time": pd.Timestamp("2026-10-01T10:00:00Z"),
+                "exit_time": pd.Timestamp("2026-10-01T11:00:00Z"),
+                "entry_price": 4500.0,
+                "exit_price": 4480.0,
+                "quantity": 1.0,
+                "net_pnl": 20.0,
+                "return_pct": 0.44,
+                "reason": "TAKE_PROFIT",
+            },
+            {
+                "direction": "LONG",
+                "entry_time": pd.Timestamp("2026-10-01T12:00:00Z"),
+                "exit_time": pd.Timestamp("2026-10-01T13:00:00Z"),
+                "entry_price": 4480.0,
+                "exit_price": 4470.0,
+                "quantity": 1.0,
+                "net_pnl": -10.0,
+                "return_pct": -0.22,
+                "reason": "STOP_LOSS",
+            },
+        ]
+    )
+    trades, markers = _serialize_trades_and_markers(df_trades)
+    assert [t["side"] for t in trades] == ["SHORT", "LONG"]
+    short_entry = next(m for m in markers if m["text"] == "S #1")
+    long_entry = next(m for m in markers if m["text"] == "L #2")
+    assert short_entry["shape"] == "arrowDown"
+    assert short_entry["color"] == "#EF4444"
+    assert long_entry["shape"] == "arrowUp"
+    assert long_entry["color"] == "#22C55E"
+
+
+def test_web_live_signal_scan_single_and_policy_map() -> None:
+    client = _make_client()
+
+    # 1. Single strategy mode
+    r_single = client.post(
+        "/api/signal/scan",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "mode": "SINGLE_STRATEGY",
+            "strategy_name": "ema_trend",
+            "refresh_mt5": False,
+            "engine_config": {"stop_loss_pct": 0.005, "take_profit_pct": 0.0125},
+        },
+    )
+    assert r_single.status_code == 200
+    sdata = r_single.get_json()["data"]
+    assert sdata["mode"] == "SINGLE_STRATEGY"
+    assert sdata["signal"]["action"] in {"BUY", "SELL", "EXIT", "HOLD_LONG", "HOLD_SHORT", "WAIT", "CASH"}
+    assert len(sdata["candles"]) == 180
+    assert len(sdata["regime_series"]) == 180
+
+    # 2. Policy map mode (train quick policy then scan)
+    r_reg = client.post(
+        "/api/regime/train-and-run",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "max_bars": 240,
+            "train_ratio": 0.6,
+            "preset": "core_7",
+            "detector_config": {"granularity": "TREND_ONLY", "min_confirm_bars": 2},
+            "trainer_config": {"min_trades_per_regime": 1, "min_score_to_trade": -50.0},
+        },
+    )
+    assert r_reg.status_code == 200
+    pm = r_reg.get_json()["data"]["policy_map"]
+
+    r_pm = client.post(
+        "/api/signal/scan",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "mode": "POLICY_MAP",
+            "policy_map": pm,
+            "refresh_mt5": False,
+            "engine_config": {"stop_loss_pct": 0.005, "take_profit_pct": 0.0125},
+        },
+    )
+    assert r_pm.status_code == 200
+    pdata = r_pm.get_json()["data"]
+    assert pdata["mode"] == "POLICY_MAP"
+    assert pdata["signal"]["regime"] != ""
+    assert pdata["signal"]["action"] in {"BUY", "SELL", "EXIT", "HOLD_LONG", "HOLD_SHORT", "WAIT", "CASH"}
+
+    # 3. Missing policy_map returns clean 400
+    r_err = client.post(
+        "/api/signal/scan",
+        json={"dataset_id": "synthetic_multi_regime_360", "mode": "POLICY_MAP"},
+    )
+    assert r_err.status_code == 400
+    assert r_err.get_json()["ok"] is False
+
+    # 4. Weekly report generate, list, and detail endpoints
+    r_wk = client.post(
+        "/api/reports/weekly/generate",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "policy_map": pm,
+            "days": 5,
+            "warmup_bars": 80,
+            "counterfactual_preset": "core_7",
+            "engine_config": {"fee_rate": 0.0001, "slippage_rate": 0.0001, "stop_loss_pct": 0.05, "take_profit_pct": 0.12},
+        },
+    )
+    assert r_wk.status_code == 200
+    wrep = r_wk.get_json()["data"]
+    assert wrep["report_id"].startswith("weekly_regime_")
+    assert wrep["eval_bars"] > 0
+    assert "markdown" in wrep
+
+    r_list = client.get("/api/reports/weekly?limit=4")
+    assert r_list.status_code == 200
+    ldata = r_list.get_json()["data"]
+    assert any(x["report_id"] == wrep["report_id"] for x in ldata["reports"])
+
+    r_get = client.get(f"/api/reports/weekly/{wrep['report_id']}")
+    assert r_get.status_code == 200
+    assert r_get.get_json()["item"]["report_id"] == wrep["report_id"]
+
+
+def test_history_persists_across_adapter_restarts(tmp_path) -> None:
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    hist_dir = tmp_path / "history"
+    a1 = QuantWebAdapter(max_history=3, history_dir=hist_dir)
+    r1 = a1._record_history("BACKTEST", "Run 1", {"total_return_pct": 1.2}, {"foo": "bar"})
+    r2 = a1._record_history("REGIME_BOT", "Run 2", {"total_return_pct": 2.5}, {"baz": 123})
+    assert (hist_dir / f"{r1}.json").exists()
+    assert (hist_dir / f"{r2}.json").exists()
+
+    # Simulate server restart with a brand new adapter pointed at the same directory
+    a2 = QuantWebAdapter(max_history=3, history_dir=hist_dir)
+    ids = [h["run_id"] for h in a2.list_history()]
+    assert ids == [r2, r1]
+    assert a2.get_history_item(r1)["payload"] == {"foo": "bar"}

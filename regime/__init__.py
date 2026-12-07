@@ -22,6 +22,13 @@ from .walk_forward import (
     RegimeWalkForwardResult,
     run_regime_adaptive_walk_forward,
 )
+from .weekly_report import (
+    WeeklyRegimeReport,
+    WeeklyReportConfig,
+    generate_weekly_regime_report,
+    list_saved_weekly_reports,
+    summarize_multi_week_reports,
+)
 
 __all__ = [
     "MarketRegime",
@@ -41,4 +48,9 @@ __all__ = [
     "RegimeWalkForwardFold",
     "RegimeWalkForwardResult",
     "run_regime_adaptive_walk_forward",
+    "WeeklyReportConfig",
+    "WeeklyRegimeReport",
+    "generate_weekly_regime_report",
+    "list_saved_weekly_reports",
+    "summarize_multi_week_reports",
 ]
