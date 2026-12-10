@@ -2,7 +2,7 @@
  * View: Live Signal Monitor (Manual Trading Signal Scanner)
  * Persists configuration & keeps background Auto-Scan / sound alerts running across tab switches.
  */
-import { apiPost, escHtml, fmtNum, isAbortError, renderIcons } from "../api.js";
+import { apiDelete, apiGet, apiPost, escHtml, fmtNum, fmtPct, isAbortError, renderIcons } from "../api.js";
 import { bindZoomControls, renderOhlcChart } from "../charts.js";
 
 function actionVisual(action) {
@@ -19,6 +19,8 @@ function actionVisual(action) {
       return { border: "#38BDF8", bg: "rgba(56, 189, 248, 0.14)", badge: "badge-info", text: "#38BDF8" };
     case "CASH":
       return { border: "#F59E0B", bg: "rgba(245, 158, 11, 0.12)", badge: "badge-warn", text: "#F59E0B" };
+    case "NEWS_GUARD":
+      return { border: "#EF4444", bg: "rgba(239, 68, 68, 0.16)", badge: "badge-fail", text: "#FCA5A5" };
     default:
       return { border: "#64748B", bg: "rgba(100, 116, 139, 0.10)", badge: "badge-warn", text: "#CBD5E1" };
   }
@@ -103,14 +105,20 @@ const liveStore = {
   initialized: false,
   config: {
     mode: null, // resolved on first mount
+    policySource: "", // policy_id from Vault, "__SESSION__", or "__UPLOAD__"
     transition: "HOLD_UNTIL_EXIT",
     strategy: null,
-    sl: "0.5",
-    tp: "1.25",
+    sl: "0.45",
+    tp: "1.1",
     refreshMt5: true,
     soundAlert: true,
+    enableNewsGuard: true,
+    newsBeforeMin: "30",
+    newsAfterMin: "20",
     interval: 0,
   },
+  vaultPolicies: [],
+  newsBrief: null,
   runtime: {
     autoTimer: null,
     activeController: null,
@@ -170,10 +178,12 @@ async function runLiveScan() {
   const cfg = liveStore.config;
   const rt = liveStore.runtime;
   const pm = getActivePolicyMap(ctx);
+  const selectedSource = cfg.policySource || ctx.state.selectedPolicyId || "";
+  const isVaultPolicy = selectedSource.startsWith("POL-");
 
-  if (cfg.mode === "POLICY_MAP" && !pm) {
+  if (cfg.mode === "POLICY_MAP" && !isVaultPolicy && !pm) {
     ctx.toast(
-      "Chưa có RegimePolicyMap. Hãy nạp file .json, chạy Tab Regime Auto-Bot trước, hoặc chọn 'Chiến lược đơn lẻ'.",
+      "Chưa có RegimePolicyMap. Hãy chọn 1 Policy trong Kho Lưu Trữ, chạy Tab Regime Auto-Bot trước, hoặc chọn 'Chiến lược đơn lẻ'.",
       "error"
     );
     return;
@@ -190,22 +200,29 @@ async function runLiveScan() {
   notifyViewSync();
 
   try {
-    const slPct = (parseFloat(cfg.sl) || 0.5) / 100.0;
-    const tpPct = (parseFloat(cfg.tp) || 1.25) / 100.0;
+    const slPct = (parseFloat(cfg.sl) || 0.45) / 100.0;
+    const tpPct = (parseFloat(cfg.tp) || 1.1) / 100.0;
     const payload = {
       dataset_id: ctx.state.datasetId,
       mode: cfg.mode,
       refresh_mt5: !!cfg.refreshMt5,
+      enable_news_guard: !!cfg.enableNewsGuard,
+      news_before_min: parseInt(cfg.newsBeforeMin, 10) || 30,
+      news_after_min: parseInt(cfg.newsAfterMin, 10) || 20,
       transition_policy: cfg.transition || "HOLD_UNTIL_EXIT",
       engine_config: {
         stop_loss_pct: slPct,
         take_profit_pct: tpPct,
-        fee_rate: 0.0001,
+        fee_rate: 0.00015,
         slippage_rate: 0.0001,
       },
     };
     if (cfg.mode === "POLICY_MAP") {
-      payload.policy_map = pm;
+      if (isVaultPolicy) {
+        payload.policy_id = selectedSource;
+      } else {
+        payload.policy_map = pm;
+      }
     } else {
       payload.strategy_name = cfg.strategy || ctx.state.selectedStrategy || "ema_trend";
     }
@@ -336,10 +353,22 @@ export function mountLiveSignal(root, ctx) {
         </div>
 
         <div id="ls-policy-box" class="stack">
+          <div class="field">
+            <label for="ls-vault-select">Kho Regime Policy Đã Lưu</label>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="ls-vault-select" class="input-select" style="flex:1;"></select>
+              <button type="button" id="ls-vault-refresh" class="btn btn-secondary btn-sm" title="Làm mới kho Policy">
+                <i data-lucide="refresh-cw"></i>
+              </button>
+              <button type="button" id="ls-vault-delete" class="btn btn-danger btn-sm" title="Xóa Policy đang chọn khỏi kho" disabled>
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </div>
           <div class="dataset-meta" id="ls-policy-status"></div>
           <label for="ls-policy-file" class="btn btn-secondary btn-sm btn-full" style="cursor:pointer; justify-content:center;">
             <i data-lucide="upload"></i>
-            <span>Nạp file RegimePolicyMap (.json)</span>
+            <span>Hoặc nạp file .json từ máy (tuỳ chọn)</span>
           </label>
           <input type="file" id="ls-policy-file" accept=".json" class="sr-only" />
           <div class="field">
@@ -374,6 +403,21 @@ export function mountLiveSignal(root, ctx) {
           <input id="ls-refresh-mt5" type="checkbox" ${cfg.refreshMt5 ? "checked" : ""} />
           <span>Kéo nến mới nhất từ MT5 trước khi quét (SQLite)</span>
         </label>
+
+        <label class="checkbox-row">
+          <input id="ls-news-guard" type="checkbox" ${cfg.enableNewsGuard ? "checked" : ""} />
+          <span>Bật News Guard (Khóa vào lệnh sát giờ tin đỏ USD)</span>
+        </label>
+        <div class="grid-2">
+          <div class="field">
+            <label for="ls-news-before">Khóa trước tin (phút)</label>
+            <input id="ls-news-before" type="number" class="input-text" value="${escHtml(cfg.newsBeforeMin)}" min="0" max="180" step="5" />
+          </div>
+          <div class="field">
+            <label for="ls-news-after">Khóa sau tin (phút)</label>
+            <input id="ls-news-after" type="number" class="input-text" value="${escHtml(cfg.newsAfterMin)}" min="0" max="180" step="5" />
+          </div>
+        </div>
 
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
           <label class="checkbox-row" style="margin:0;">
@@ -416,12 +460,16 @@ export function mountLiveSignal(root, ctx) {
       </section>
 
       <section class="stack" aria-label="Kết quả tín hiệu Live">
+        <div id="ls-news-banner" style="display:none;"></div>
+
         <div id="ls-signal-hero" class="panel">
           <div class="empty-state">
             <i data-lucide="radio"></i>
             <div>Nhấn <strong>Quét Tín Hiệu Ngay</strong> (hoặc <kbd>Ctrl+Enter</kbd>) để kiểm tra trạng thái thị trường và kèo BUY / SELL tại cây nến đóng gần nhất.</div>
           </div>
         </div>
+
+        <div id="ls-analysis-panel" class="panel" style="display:none;"></div>
 
         <div class="panel">
           <div class="panel-header">
@@ -449,6 +497,21 @@ export function mountLiveSignal(root, ctx) {
             <div class="empty-state">Chưa có tín hiệu nào được quét.</div>
           </div>
         </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title"><i data-lucide="newspaper"></i> Lịch Tin Đỏ USD &amp; Bản Tin Vàng XAUUSD Hôm Nay</h2>
+            <div class="row" style="gap:8px;">
+              <span id="ls-news-sentiment-badge"></span>
+              <button type="button" id="ls-news-refresh" class="btn btn-secondary btn-sm">
+                <i data-lucide="refresh-cw"></i> Cập Nhật Tin
+              </button>
+            </div>
+          </div>
+          <div id="ls-news-body" class="stack">
+            <div class="empty-state">Đang tải lịch tin kinh tế USD &amp; tin nóng XAUUSD...</div>
+          </div>
+        </div>
       </section>
     </div>
   `;
@@ -456,13 +519,24 @@ export function mountLiveSignal(root, ctx) {
   const modeEl = root.querySelector("#ls-mode");
   const policyBox = root.querySelector("#ls-policy-box");
   const singleBox = root.querySelector("#ls-single-box");
+  const vaultSelectEl = root.querySelector("#ls-vault-select");
+  const vaultRefreshBtn = root.querySelector("#ls-vault-refresh");
+  const vaultDeleteBtn = root.querySelector("#ls-vault-delete");
   const policyStatusEl = root.querySelector("#ls-policy-status");
   const policyFileEl = root.querySelector("#ls-policy-file");
+  const analysisPanelEl = root.querySelector("#ls-analysis-panel");
   const transitionEl = root.querySelector("#ls-transition");
   const strategyEl = root.querySelector("#ls-strategy");
   const slEl = root.querySelector("#ls-sl");
   const tpEl = root.querySelector("#ls-tp");
   const refreshMt5El = root.querySelector("#ls-refresh-mt5");
+  const newsGuardEl = root.querySelector("#ls-news-guard");
+  const newsBeforeEl = root.querySelector("#ls-news-before");
+  const newsAfterEl = root.querySelector("#ls-news-after");
+  const newsBannerEl = root.querySelector("#ls-news-banner");
+  const newsBodyEl = root.querySelector("#ls-news-body");
+  const newsSentimentBadgeEl = root.querySelector("#ls-news-sentiment-badge");
+  const newsRefreshBtn = root.querySelector("#ls-news-refresh");
   const soundAlertEl = root.querySelector("#ls-sound-alert");
   const testSoundBtn = root.querySelector("#ls-test-sound");
   const intervalEl = root.querySelector("#ls-interval");
@@ -471,17 +545,197 @@ export function mountLiveSignal(root, ctx) {
   const stopBtn = root.querySelector("#ls-stop-btn");
   const resetBtn = root.querySelector("#ls-reset-btn");
 
+  function renderVaultOptions() {
+    const policies = liveStore.vaultPolicies || [];
+    const opts = [];
+    for (const p of policies) {
+      const oos = p.oos_summary || {};
+      const ret = Number(oos.total_return_pct || 0);
+      const pf = Number(oos.profit_factor || 0);
+      opts.push({
+        value: p.policy_id,
+        label: `${p.name} (OOS ${fmtPct(ret)} · PF ${fmtNum(pf, 2)} · ${p.active_regimes}/${p.total_regimes})`,
+      });
+    }
+    if (ctx.state.lastRegime && ctx.state.lastRegime.policy_map) {
+      opts.push({ value: "__SESSION__", label: "Policy vừa huấn luyện ở Tab Regime (chưa lưu kho)" });
+    }
+    if (ctx.state.uploadedPolicyMap) {
+      opts.push({ value: "__UPLOAD__", label: `File JSON ngoài: ${ctx.state.uploadedPolicyName || "policy.json"}` });
+    }
+    if (!opts.length) {
+      vaultSelectEl.innerHTML = `<option value="">— Kho Policy đang trống —</option>`;
+      liveStore.config.policySource = "";
+      vaultDeleteBtn.disabled = true;
+      return;
+    }
+
+    let desired = ctx.state.selectedPolicyId || liveStore.config.policySource || opts[0].value;
+    if (!opts.some((o) => o.value === desired)) {
+      desired = opts[0].value;
+    }
+    liveStore.config.policySource = desired;
+    if (desired.startsWith("POL-")) {
+      ctx.state.selectedPolicyId = desired;
+    }
+    vaultSelectEl.innerHTML = opts
+      .map((o) => `<option value="${escHtml(o.value)}" ${o.value === desired ? "selected" : ""}>${escHtml(o.label)}</option>`)
+      .join("");
+    vaultDeleteBtn.disabled = !desired.startsWith("POL-");
+  }
+
+  async function loadVaultPolicies(silent = true) {
+    try {
+      const resp = await apiGet("/api/policies");
+      liveStore.vaultPolicies = resp.policies || [];
+      if (liveStore.vaultPolicies.length && (!liveStore.config.mode || ctx.state.selectedPolicyId)) {
+        liveStore.config.mode = "POLICY_MAP";
+        modeEl.value = "POLICY_MAP";
+      }
+      renderVaultOptions();
+      syncModeUI();
+      if (!silent) ctx.toast(`Đã tải ${liveStore.vaultPolicies.length} Policy từ kho lưu trữ.`, "info");
+    } catch (err) {
+      if (!silent) ctx.toast(err.message, "error");
+    }
+  }
+
+  function renderNewsBrief(brief) {
+    if (!brief) return;
+    liveStore.newsBrief = brief;
+    const guard = brief.news_guard || {};
+    const sent = brief.sentiment_summary || {};
+    const events = brief.calendar_events || [];
+    const headlines = brief.headlines || [];
+
+    // 1. Top News Guard Banner
+    if (guard.status === "ACTIVE_LOCK") {
+      newsBannerEl.style.display = "block";
+      newsBannerEl.innerHTML = `
+        <div style="padding:12px 16px; border-radius:10px; border:1px solid rgba(239,68,68,0.65); background:rgba(239,68,68,0.16); color:#FCA5A5; font-size:13.5px;">
+          <strong>⚠️ CẢNH BÁO BÃO TIN ĐỎ USD:</strong> ${escHtml(guard.message || "")}
+        </div>
+      `;
+    } else if (guard.status === "UPCOMING_WARN") {
+      newsBannerEl.style.display = "block";
+      newsBannerEl.innerHTML = `
+        <div style="padding:12px 16px; border-radius:10px; border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.14); color:#FCD34D; font-size:13.5px;">
+          <strong>⏳ SẮP CÓ TIN ĐỎ USD:</strong> ${escHtml(guard.message || "")}
+        </div>
+      `;
+    } else {
+      newsBannerEl.style.display = "none";
+      newsBannerEl.innerHTML = "";
+    }
+
+    // 2. Sentiment summary badge
+    const sCls = sent.net_score > 0 ? "badge-pass" : sent.net_score < 0 ? "badge-fail" : "badge-warn";
+    newsSentimentBadgeEl.innerHTML = `<span class="badge ${sCls}">${escHtml(sent.label || "TRUNG TÍNH")}</span>`;
+
+    // 3. Calendar table + Headlines list
+    const calHtml = events.length
+      ? `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Giờ VN (UTC+7)</th>
+                <th>Mức Độ</th>
+                <th>Sự Kiện USD</th>
+                <th>Dự Báo</th>
+                <th>Kỳ Trước</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${events
+                .slice(0, 12)
+                .map((ev) => {
+                  const isHi = String(ev.impact || "").toUpperCase() === "HIGH";
+                  return `
+                    <tr>
+                      <td class="num">${escHtml(ev.time_vn || "")}</td>
+                      <td><span class="badge ${isHi ? "badge-fail" : "badge-warn"}">${isHi ? "ĐỎ (HIGH)" : "CAM (MED)"}</span></td>
+                      <td><strong>${escHtml(ev.title)}</strong></td>
+                      <td class="num">${escHtml(ev.forecast || "—")}</td>
+                      <td class="num">${escHtml(ev.previous || "—")}</td>
+                    </tr>
+                  `;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `
+      : `<div class="dataset-meta">Không có sự kiện USD High/Medium nào trong tuần này.</div>`;
+
+    const headHtml = headlines.length
+      ? `
+        <div class="stack" style="gap:6px;">
+          <div class="label-xs">TIN NÓNG XAUUSD MỚI NHẤT (CẬP NHẬT: ${escHtml(brief.fetched_at || "")})</div>
+          ${headlines
+            .map((h) => {
+              const cls = h.sentiment === "BULLISH" ? "badge-pass" : h.sentiment === "BEARISH" ? "badge-fail" : "badge-muted";
+              const lbl = h.sentiment === "BULLISH" ? "HỖ TRỢ TĂNG" : h.sentiment === "BEARISH" ? "ÁP LỰC GIẢM" : "TRUNG TÍNH";
+              return `
+                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:8px 10px; border-radius:8px; background:rgba(30,41,59,0.45); border:1px solid var(--color-border);">
+                  <div style="font-size:13px;">
+                    <a href="${escHtml(h.link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text-primary); text-decoration:none; font-weight:500;">
+                      ${escHtml(h.title)}
+                    </a>
+                    <div class="mono" style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                      ${escHtml(h.source || "News")} · ${escHtml(h.time_vn || "")} VN
+                    </div>
+                  </div>
+                  <span class="badge ${cls}" style="white-space:nowrap;">${lbl}</span>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+      : `<div class="dataset-meta">Chưa tải được tin nóng XAUUSD (kiểm tra kết nối mạng).</div>`;
+
+    newsBodyEl.innerHTML = `
+      <div class="dataset-meta" style="margin-bottom:4px;">${escHtml(guard.message || "")}</div>
+      ${calHtml}
+      ${headHtml}
+    `;
+    renderIcons();
+  }
+
+  async function loadNewsBrief(forceRefresh = false) {
+    newsRefreshBtn.disabled = true;
+    try {
+      const bMin = parseInt(newsBeforeEl.value, 10) || 30;
+      const aMin = parseInt(newsAfterEl.value, 10) || 20;
+      const resp = await apiGet(`/api/news/xauusd?refresh=${forceRefresh ? 1 : 0}&before_min=${bMin}&after_min=${aMin}`);
+      renderNewsBrief(resp.data);
+      if (forceRefresh) ctx.toast("Đã cập nhật Lịch Tin Đỏ USD & Bản Tin Vàng mới nhất.", "success");
+    } catch (err) {
+      if (forceRefresh) ctx.toast(err.message, "error");
+    } finally {
+      newsRefreshBtn.disabled = false;
+    }
+  }
+
   function syncModeUI() {
     const isPolicy = modeEl.value === "POLICY_MAP";
     policyBox.style.display = isPolicy ? "flex" : "none";
     singleBox.style.display = isPolicy ? "none" : "block";
 
-    if (ctx.state.uploadedPolicyMap) {
+    const src = liveStore.config.policySource || "";
+    vaultDeleteBtn.disabled = !src.startsWith("POL-");
+    if (src.startsWith("POL-")) {
+      const item = (liveStore.vaultPolicies || []).find((p) => p.policy_id === src);
+      policyStatusEl.innerHTML = item
+        ? `<span class="badge badge-pass">KHO POLICY</span> <strong>${escHtml(item.name)}</strong> · ${escHtml(item.dataset_id || "")}`
+        : `<span class="badge badge-pass">KHO POLICY</span> Đang dùng mã <code>${escHtml(src)}</code>`;
+    } else if (src === "__UPLOAD__" && ctx.state.uploadedPolicyMap) {
       policyStatusEl.innerHTML = `<span class="badge badge-pass">FILE JSON</span> Đang dùng: <strong>${escHtml(ctx.state.uploadedPolicyName || "policy.json")}</strong>`;
-    } else if (ctx.state.lastRegime && ctx.state.lastRegime.policy_map) {
+    } else if (src === "__SESSION__" && ctx.state.lastRegime && ctx.state.lastRegime.policy_map) {
       policyStatusEl.innerHTML = `<span class="badge badge-pass">TỪ TAB REGIME</span> Đang dùng PolicyMap vừa huấn luyện.`;
     } else {
-      policyStatusEl.innerHTML = `<span class="badge badge-warn">CHƯA CÓ POLICY</span> Hãy nạp file <code>.json</code> hoặc chạy Tab Regime Auto-Bot trước (hoặc đổi sang <em>Chiến lược đơn lẻ</em>).`;
+      policyStatusEl.innerHTML = `<span class="badge badge-warn">CHƯA CÓ POLICY</span> Hãy vào <strong>Regime Auto-Bot</strong> bấm <em>Lưu Vào Kho Policy</em> (hoặc chọn <em>Chiến lược đơn lẻ</em>).`;
     }
   }
 
@@ -593,6 +847,63 @@ export function mountLiveSignal(root, ctx) {
       </div>
     `;
 
+    const analysis = sig.analysis || null;
+    if (analysis && Array.isArray(analysis.reasons)) {
+      const ind = analysis.indicators || {};
+      const statusBadge = (st) => {
+        if (st === "PASS") return `<span class="badge badge-pass">ĐẠT</span>`;
+        if (st === "WARN") return `<span class="badge badge-warn">LƯU Ý</span>`;
+        return `<span class="badge badge-info">THÔNG TIN</span>`;
+      };
+      analysisPanelEl.style.display = "block";
+      analysisPanelEl.innerHTML = `
+        <div class="panel-header">
+          <h2 class="panel-title"><i data-lucide="clipboard-check"></i> Bảng Phân Tích &amp; Kết Luận Lý Do Vào Lệnh</h2>
+          <span class="label-xs">CHỈ BÁO TẠI NẾN ĐÓNG GẦN NHẤT</span>
+        </div>
+        <div style="padding:12px 14px; border-radius:8px; background:rgba(56,189,248,0.10); border-left:3px solid #38BDF8; margin-bottom:12px; font-size:13.5px; color:var(--text-primary);">
+          ${escHtml(analysis.conclusion || "")}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;" class="mono">
+          <span class="badge badge-info">EMA12: ${fmtNum(ind.ema12, 2)}</span>
+          <span class="badge badge-info">EMA36: ${fmtNum(ind.ema36, 2)}</span>
+          <span class="badge ${Number(ind.adx14) >= 20 ? "badge-pass" : "badge-warn"}">ADX(14): ${fmtNum(ind.adx14, 1)}</span>
+          <span class="badge badge-info">RSI(14): ${fmtNum(ind.rsi14, 1)}</span>
+          <span class="badge badge-info">ATR(14): ${fmtNum(ind.atr14, 2)} (${fmtNum(ind.atr_pct, 2)}%)</span>
+          <span class="badge ${Number(ind.vol_ratio) >= 1 ? "badge-pass" : "badge-warn"}">Vol: ${fmtNum(ind.vol_ratio, 2)}× TB</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:22%;">Hạng Mục</th>
+                <th style="width:18%;">Chỉ Số</th>
+                <th style="width:12%;">Đánh Giá</th>
+                <th>Giải Thích Chi Tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${analysis.reasons
+                .map(
+                  (r) => `
+                  <tr>
+                    <td><strong>${escHtml(r.title)}</strong></td>
+                    <td class="mono">${escHtml(r.value)}</td>
+                    <td>${statusBadge(r.status)}</td>
+                    <td>${escHtml(r.detail)}</td>
+                  </tr>
+                `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else {
+      analysisPanelEl.style.display = "none";
+      analysisPanelEl.innerHTML = "";
+    }
+
     const ohlcRes = renderOhlcChart(root.querySelector("#ls-ohlc-chart"), {
       candles: data.candles,
       markers: data.markers,
@@ -658,6 +969,8 @@ export function mountLiveSignal(root, ctx) {
     soundAlertEl.checked = true;
     intervalEl.value = "0";
     root.querySelector("#ls-signal-hero").innerHTML = `<div class="empty-state"><i data-lucide="radio"></i><div>Nhấn <strong>Quét Tín Hiệu Ngay</strong> (hoặc <kbd>Ctrl+Enter</kbd>) để kiểm tra trạng thái thị trường và kèo BUY / SELL tại cây nến đóng gần nhất.</div></div>`;
+    analysisPanelEl.style.display = "none";
+    analysisPanelEl.innerHTML = "";
     root.querySelector("#ls-ohlc-chart").innerHTML = `<div class="empty-state">Chưa có dữ liệu biểu đồ.</div>`;
     root.querySelector("#ls-recent-wrap").innerHTML = `<div class="empty-state">Chưa có tín hiệu nào được quét.</div>`;
     syncModeUI();
@@ -671,6 +984,28 @@ export function mountLiveSignal(root, ctx) {
   modeEl.addEventListener("change", () => {
     liveStore.config.mode = modeEl.value;
     syncModeUI();
+  });
+  vaultSelectEl.addEventListener("change", () => {
+    liveStore.config.policySource = vaultSelectEl.value;
+    if (vaultSelectEl.value.startsWith("POL-")) {
+      ctx.state.selectedPolicyId = vaultSelectEl.value;
+    }
+    syncModeUI();
+  });
+  vaultRefreshBtn.addEventListener("click", () => loadVaultPolicies(false));
+  vaultDeleteBtn.addEventListener("click", async () => {
+    const pid = vaultSelectEl.value;
+    if (!pid || !pid.startsWith("POL-")) return;
+    if (!window.confirm("Bạn chắc chắn muốn xóa bản Regime Policy này khỏi kho lưu trữ?")) return;
+    try {
+      await apiDelete(`/api/policies/${pid}`);
+      if (ctx.state.selectedPolicyId === pid) ctx.state.selectedPolicyId = "";
+      if (liveStore.config.policySource === pid) liveStore.config.policySource = "";
+      await loadVaultPolicies(true);
+      ctx.toast("Đã xóa Policy khỏi kho lưu trữ.", "info");
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    }
   });
   transitionEl.addEventListener("change", () => {
     liveStore.config.transition = transitionEl.value;
@@ -687,6 +1022,16 @@ export function mountLiveSignal(root, ctx) {
   refreshMt5El.addEventListener("change", () => {
     liveStore.config.refreshMt5 = refreshMt5El.checked;
   });
+  newsGuardEl.addEventListener("change", () => {
+    liveStore.config.enableNewsGuard = newsGuardEl.checked;
+  });
+  newsBeforeEl.addEventListener("input", () => {
+    liveStore.config.newsBeforeMin = newsBeforeEl.value;
+  });
+  newsAfterEl.addEventListener("input", () => {
+    liveStore.config.newsAfterMin = newsAfterEl.value;
+  });
+  newsRefreshBtn.addEventListener("click", () => loadNewsBrief(true));
   soundAlertEl.addEventListener("change", () => {
     liveStore.config.soundAlert = soundAlertEl.checked;
   });
@@ -715,6 +1060,8 @@ export function mountLiveSignal(root, ctx) {
       }
       ctx.state.uploadedPolicyMap = parsed;
       ctx.state.uploadedPolicyName = f.name;
+      liveStore.config.policySource = "__UPLOAD__";
+      renderVaultOptions();
       syncModeUI();
       ctx.toast(`Đã nạp PolicyMap từ '${f.name}'.`, "success");
     } catch (err) {
@@ -728,6 +1075,12 @@ export function mountLiveSignal(root, ctx) {
   liveStore.activeView = { renderResult, renderAutoStatus, syncButtons };
   uiCountdownTimer = setInterval(renderAutoStatus, 1000);
 
+  renderVaultOptions();
+  loadVaultPolicies(true);
+  if (liveStore.newsBrief) {
+    renderNewsBrief(liveStore.newsBrief);
+  }
+  loadNewsBrief(false);
   syncModeUI();
   syncButtons();
   renderAutoStatus();

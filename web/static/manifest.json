@@ -1,0 +1,10 @@
+{
+  "name": "QuantBacktester Pro",
+  "short_name": "QuantBot",
+  "description": "Quantitative Research, Regime Auto-Bot & Live XAUUSD Signal Terminal",
+  "start_url": "/#/live-signal",
+  "display": "standalone",
+  "background_color": "#060B19",
+  "theme_color": "#060B19",
+  "orientation": "portrait-primary"
+}

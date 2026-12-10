@@ -300,3 +300,127 @@ def test_history_persists_across_adapter_restarts(tmp_path) -> None:
     ids = [h["run_id"] for h in a2.list_history()]
     assert ids == [r2, r1]
     assert a2.get_history_item(r1)["payload"] == {"foo": "bar"}
+
+
+def test_policy_vault_crud_and_live_signal_reasoning(tmp_path) -> None:
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    adapter = QuantWebAdapter(history_dir=tmp_path / "hist", policies_dir=tmp_path / "policies")
+    app = create_app(adapter=adapter)
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    # Train a quick policy
+    r_reg = client.post(
+        "/api/regime/train-and-run",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "max_bars": 240,
+            "train_ratio": 0.6,
+            "preset": "core_7",
+            "detector_config": {"granularity": "TREND_ONLY", "min_confirm_bars": 2},
+            "trainer_config": {"min_trades_per_regime": 1, "min_score_to_trade": -50.0},
+        },
+    )
+    assert r_reg.status_code == 200
+    reg_data = r_reg.get_json()["data"]
+
+    # Save into Policy Vault
+    r_save = client.post(
+        "/api/policies",
+        json={
+            "name": "Test Vault Policy",
+            "dataset_id": "synthetic_multi_regime_360",
+            "preset": "core_7",
+            "oos_metrics": reg_data["oos_metrics"],
+            "policy_map": reg_data["policy_map"],
+        },
+    )
+    assert r_save.status_code == 200
+    pol = r_save.get_json()["policy"]
+    pid = pol["policy_id"]
+    assert pid.startswith("POL-")
+    assert pol["name"] == "Test Vault Policy"
+
+    # List Vault
+    r_list = client.get("/api/policies")
+    assert r_list.status_code == 200
+    assert any(p["policy_id"] == pid for p in r_list.get_json()["policies"])
+
+    # Scan Live Signal directly by policy_id (no JSON upload needed) and verify analysis reasoning
+    r_scan = client.post(
+        "/api/signal/scan",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "mode": "POLICY_MAP",
+            "policy_id": pid,
+            "refresh_mt5": False,
+            "engine_config": {"stop_loss_pct": 0.0045, "take_profit_pct": 0.011},
+        },
+    )
+    assert r_scan.status_code == 200
+    sig = r_scan.get_json()["data"]["signal"]
+    analysis = sig["analysis"]
+    assert isinstance(analysis["conclusion"], str) and len(analysis["conclusion"]) > 10
+    assert "adx14" in analysis["indicators"]
+    assert "rsi14" in analysis["indicators"]
+    assert "atr14" in analysis["indicators"]
+    assert len(analysis["reasons"]) >= 3
+
+    # Delete from Vault
+    r_del = client.delete(f"/api/policies/{pid}")
+    assert r_del.status_code == 200
+    r_after = client.get("/api/policies")
+    assert all(p["policy_id"] != pid for p in r_after.get_json()["policies"])
+
+
+def test_news_guard_custom_event_endpoints_and_live_signal(tmp_path) -> None:
+    from datetime import datetime, timezone
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    adapter = QuantWebAdapter(
+        history_dir=tmp_path / "hist",
+        policies_dir=tmp_path / "policies",
+        news_dir=tmp_path / "news",
+    )
+    # Pre-seed fresh empty cache so test is 100% offline & fast
+    news_dir = tmp_path / "news"
+    news_dir.mkdir(parents=True, exist_ok=True)
+    (news_dir / "xauusd_news_cache.json").write_text(
+        '{"fetched_unix": 9999999999, "fetched_at": "test", "calendar_events": [], "headlines": []}',
+        encoding="utf-8",
+    )
+
+    app = create_app(adapter=adapter)
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    # Add a HIGH-impact custom event right now -> ACTIVE_LOCK
+    now_iso = datetime.now(timezone.utc).isoformat()
+    r_add = client.post("/api/news/events", json={"title": "US CPI Flash", "time_iso": now_iso, "impact": "HIGH"})
+    assert r_add.status_code == 200
+    ev_id = r_add.get_json()["event"]["event_id"]
+
+    r_brief = client.get("/api/news/xauusd?refresh=0&before_min=30&after_min=20")
+    assert r_brief.status_code == 200
+    brief = r_brief.get_json()["data"]
+    assert brief["news_guard"]["status"] == "ACTIVE_LOCK"
+    assert brief["news_guard"]["should_block_entry"] is True
+
+    r_scan = client.post(
+        "/api/signal/scan",
+        json={
+            "dataset_id": "synthetic_multi_regime_360",
+            "mode": "SINGLE_STRATEGY",
+            "strategy_name": "ema_trend",
+            "refresh_mt5": False,
+            "enable_news_guard": True,
+        },
+    )
+    assert r_scan.status_code == 200
+    sdata = r_scan.get_json()["data"]
+    assert sdata["news_guard"]["status"] == "ACTIVE_LOCK"
+    assert any("News Guard" in r["title"] for r in sdata["signal"]["analysis"]["reasons"])
+
+    r_del = client.delete(f"/api/news/events/{ev_id}")
+    assert r_del.status_code == 200

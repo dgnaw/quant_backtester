@@ -1,0 +1,174 @@
+{
+  "policy_id": "POL-FE8BDD36",
+  "name": "XAUUSD_M15 · xauusd_m15 · TREND_ONLY",
+  "dataset_id": "sqlite:XAUUSD_M15",
+  "preset": "xauusd_m15",
+  "granularity": "TREND_ONLY",
+  "transition_policy": "HOLD_UNTIL_EXIT",
+  "created_at": "2026-12-09T14:08:27.753731+00:00",
+  "active_regimes": 3,
+  "total_regimes": 3,
+  "oos_summary": {
+    "total_return_pct": 0.13941795103045163,
+    "profit_factor": 1.0285371744909224,
+    "max_drawdown_pct": -2.7297852538901823,
+    "total_trades": 47
+  },
+  "engine_config": {
+    "fee_rate": 0.0001,
+    "slippage_rate": 0.0001,
+    "stop_loss_pct": 0.0045000000000000005,
+    "take_profit_pct": 0.011000000000000001
+  },
+  "policy_map": {
+    "schema_version": "1.0",
+    "detector_config": {
+      "trend_window": 20,
+      "vol_window": 20,
+      "trend_threshold": 0.85,
+      "adx_period": 14,
+      "adx_trend_threshold": 20.0,
+      "use_adx_confirmation": true,
+      "vol_threshold_method": "ROLLING_MEDIAN",
+      "vol_threshold_window": 100,
+      "vol_percentile": 0.5,
+      "fixed_vol_threshold": null,
+      "min_vol_history": 10,
+      "min_confirm_bars": 3,
+      "granularity": "TREND_ONLY"
+    },
+    "candidates": [
+      {
+        "candidate_id": "trend_ema",
+        "strategy_name": "ema_trend",
+        "params": {
+          "adx_threshold": 18,
+          "fast_period": 12,
+          "slow_period": 36
+        },
+        "family": "TREND"
+      },
+      {
+        "candidate_id": "pullback_ema_rsi",
+        "strategy_name": "ema_rsi_pullback",
+        "params": {
+          "adx_min_threshold": 15,
+          "fast_period": 12,
+          "rsi_period": 3,
+          "slow_period": 36
+        },
+        "family": "PULLBACK"
+      },
+      {
+        "candidate_id": "pullback_limit_ema",
+        "strategy_name": "limit_ema_pullback",
+        "params": {
+          "expire_after_bars": 3,
+          "fast_period": 12,
+          "slow_period": 36
+        },
+        "family": "PULLBACK"
+      },
+      {
+        "candidate_id": "breakout_atr_vol",
+        "strategy_name": "atr_volume_breakout",
+        "params": {
+          "lookback_period": 16,
+          "min_candle_atr": 1,
+          "min_volume_ratio": 1
+        },
+        "family": "BREAKOUT"
+      },
+      {
+        "candidate_id": "breakout_pending_stop",
+        "strategy_name": "pending_stop_breakout",
+        "params": {
+          "box_period": 14,
+          "expire_after_bars": 3
+        },
+        "family": "BREAKOUT"
+      },
+      {
+        "candidate_id": "momentum_macd",
+        "strategy_name": "macd_momentum",
+        "params": {
+          "fast_period": 10,
+          "roc_threshold": 0.2,
+          "slow_period": 24
+        },
+        "family": "MOMENTUM"
+      },
+      {
+        "candidate_id": "range_rsi_bb",
+        "strategy_name": "rsi_bollinger_range",
+        "params": {
+          "adx_max_threshold": 28,
+          "std_multiplier": 1.8,
+          "window": 20
+        },
+        "family": "RANGE"
+      }
+    ],
+    "policy_by_regime": {
+      "BEAR_TREND": {
+        "regime": "BEAR_TREND",
+        "selected_candidate_id": "pullback_limit_ema",
+        "strategy_name": "limit_ema_pullback",
+        "strategy_params": {
+          "expire_after_bars": 3,
+          "fast_period": 12,
+          "slow_period": 36
+        },
+        "family": "PULLBACK",
+        "score": 0.5826707678184102,
+        "train_trades": 42,
+        "train_return_pct": 0.673107371287962,
+        "train_profit_factor": 1.1394149078940967,
+        "train_max_drawdown_pct": -0.3202881148332004,
+        "reason": "SELECTED_IN_SAMPLE"
+      },
+      "BULL_TREND": {
+        "regime": "BULL_TREND",
+        "selected_candidate_id": "range_rsi_bb",
+        "strategy_name": "rsi_bollinger_range",
+        "strategy_params": {
+          "adx_max_threshold": 28,
+          "std_multiplier": 1.8,
+          "window": 20
+        },
+        "family": "RANGE",
+        "score": 0.5360550848516783,
+        "train_trades": 18,
+        "train_return_pct": 0.6110938265563082,
+        "train_profit_factor": 1.660607515816726,
+        "train_max_drawdown_pct": -0.8106849992259857,
+        "reason": "SELECTED_IN_SAMPLE"
+      },
+      "SIDEWAYS_RANGE": {
+        "regime": "SIDEWAYS_RANGE",
+        "selected_candidate_id": "range_rsi_bb",
+        "strategy_name": "rsi_bollinger_range",
+        "strategy_params": {
+          "adx_max_threshold": 28,
+          "std_multiplier": 1.8,
+          "window": 20
+        },
+        "family": "RANGE",
+        "score": 1.708988992073121,
+        "train_trades": 31,
+        "train_return_pct": 1.6218643038432345,
+        "train_profit_factor": 2.07225808564359,
+        "train_max_drawdown_pct": -0.8980087091838174,
+        "reason": "SELECTED_IN_SAMPLE"
+      }
+    },
+    "metadata": {
+      "min_score_to_trade": 0,
+      "min_trades_per_regime": 2,
+      "objective": "COMPOSITE",
+      "train_bars": 4612,
+      "train_end": "2026-10-09 03:00:00+00:00",
+      "train_start": "2026-07-30 20:45:00+00:00"
+    }
+  }
+}

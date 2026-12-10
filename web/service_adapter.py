@@ -52,6 +52,7 @@ from quant_backtester.validation.warmup_guard import (
 
 from .data_sources import DatasetStore
 from .mt5_updater import run_mt5_update_bridge
+from .news_service import XauNewsService
 
 _STRATEGY_FAMILIES: dict[str, tuple[str, str]] = {
     "ema_trend": ("TREND", "EMA Crossover + ADX Trend Following"),
@@ -70,6 +71,240 @@ _STRATEGY_FAMILIES: dict[str, tuple[str, str]] = {
     "vwap_ema_scalper": ("SCALPING", "Rolling VWAP + EMA Micro-Scalper"),
     "wick_rejection_scalper": ("SCALPING", "Candle Wick Rejection Micro-Scalper"),
 }
+
+
+_STRATEGY_EXPLANATIONS: dict[str, str] = {
+    "ema_trend": "Giao cắt EMA nhanh/chậm kết hợp ADX xác nhận sức mạnh xu hướng.",
+    "donchian_breakout": "Giá phá vỡ đỉnh/đáy kênh Donchian 20 nến để đi theo sóng mới.",
+    "mean_reversion": "Giá lệch quá xa đường trung bình (Z-Score / Bollinger) nên đánh hồi quy về trục giữa.",
+    "rsi_bollinger_range": "Giá chạm biên Bollinger kết hợp RSI quá mua/quá bán khi thị trường đi ngang (ADX thấp).",
+    "sr_box_range": "Giá phản ứng tại biên Hỗ trợ/Kháng cự của hộp tích lũy khi ADX yếu.",
+    "macd_momentum": "MACD Histogram và tốc độ biến động (ROC) đồng thuận mở sóng xung lượng.",
+    "squeeze_momentum": "Thị trường thoát pha nén biến động (Bollinger trong Keltner) bung sóng theo hướng xung lượng.",
+    "atr_volume_breakout": "Nến phá vỡ đỉnh/đáy 16 nến có thân lớn (≥ 1×ATR) kèm khối lượng tăng xác nhận.",
+    "pending_stop_breakout": "Đặt lệnh chờ Stop ngoài biên hộp cấu trúc 14 nến để đón pha phá vỡ thực sự.",
+    "ema_rsi_pullback": "Thuận xu hướng EMA + ADX, chờ nhịp hồi ngắn hạn (RSI 3 nến cực trị) để vào giá tốt.",
+    "limit_ema_pullback": "Thuận xu hướng EMA chính, đặt lệnh chờ Limit đón giá hồi về đúng đường EMA nhanh.",
+    "gap_fade": "Đánh ngược chiều lấp khoảng trống giá mở cửa (Opening Gap) theo biên độ ATR.",
+    "gap_and_go": "Đánh tiếp diễn theo hướng khoảng trống giá mở cửa khi xung lực mạnh.",
+    "vwap_ema_scalper": "Lướt sóng ngắn dựa trên giao cắt EMA nhanh quanh trục Rolling VWAP.",
+    "wick_rejection_scalper": "Bắt nến rút râu từ chối giá quanh trục VWAP, chốt nhanh trong vài nến.",
+}
+
+
+def _build_signal_analysis(
+    df: pd.DataFrame,
+    *,
+    action: str,
+    direction: str,
+    regime: str,
+    trend_regime: str,
+    vol_regime: str,
+    strategy_name: str,
+    policy_entry: Any | None,
+    trade_plan: dict[str, Any] | None,
+    open_pos_info: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Compute causal indicators at the latest closed bar and build a structured reasoning table."""
+    close = df["close"].astype(float)
+    high = df["high"].astype(float)
+    low = df["low"].astype(float)
+    opn = df["open"].astype(float)
+    vol = df["volume"].astype(float) if "volume" in df.columns else pd.Series(np.zeros(len(df)))
+
+    last_close = float(close.iloc[-1])
+    last_open = float(opn.iloc[-1])
+    last_high = float(high.iloc[-1])
+    last_low = float(low.iloc[-1])
+
+    ema12 = float(close.ewm(span=12, adjust=False).mean().iloc[-1])
+    ema36 = float(close.ewm(span=36, adjust=False).mean().iloc[-1])
+    ema_gap_pct = ((ema12 - ema36) / ema36 * 100.0) if ema36 > 0 else 0.0
+
+    # RSI(14)
+    delta = close.diff()
+    gain = delta.clip(lower=0.0).ewm(alpha=1.0 / 14.0, adjust=False).mean()
+    loss = (-delta.clip(upper=0.0)).ewm(alpha=1.0 / 14.0, adjust=False).mean()
+    rs = gain / loss.replace(0.0, np.nan)
+    rsi_series = 100.0 - (100.0 / (1.0 + rs))
+    rsi14 = float(rsi_series.iloc[-1]) if pd.notna(rsi_series.iloc[-1]) else 50.0
+
+    # ATR(14)
+    prev_close = close.shift(1)
+    tr = pd.concat([(high - low), (high - prev_close).abs(), (low - prev_close).abs()], axis=1).max(axis=1)
+    atr_series = tr.ewm(alpha=1.0 / 14.0, adjust=False).mean()
+    atr14 = float(atr_series.iloc[-1]) if pd.notna(atr_series.iloc[-1]) else max(last_high - last_low, 1e-6)
+    atr_pct = (atr14 / last_close * 100.0) if last_close > 0 else 0.0
+    body_size = abs(last_close - last_open)
+    body_atr = (body_size / atr14) if atr14 > 0 else 0.0
+
+    # ADX(14)
+    up_move = high.diff()
+    down_move = -low.diff()
+    plus_dm = pd.Series(np.where((up_move > down_move) & (up_move > 0), up_move, 0.0), index=df.index)
+    minus_dm = pd.Series(np.where((down_move > up_move) & (down_move > 0), down_move, 0.0), index=df.index)
+    plus_di = 100.0 * (plus_dm.ewm(alpha=1.0 / 14.0, adjust=False).mean() / atr_series.replace(0.0, np.nan))
+    minus_di = 100.0 * (minus_dm.ewm(alpha=1.0 / 14.0, adjust=False).mean() / atr_series.replace(0.0, np.nan))
+    dx = 100.0 * ((plus_di - minus_di).abs() / (plus_di + minus_di).replace(0.0, np.nan))
+    adx_series = dx.ewm(alpha=1.0 / 14.0, adjust=False).mean()
+    adx14 = float(adx_series.iloc[-1]) if pd.notna(adx_series.iloc[-1]) else 0.0
+
+    # Bollinger(20, 2.0)
+    bb_mid_s = close.rolling(20, min_periods=5).mean()
+    bb_std_s = close.rolling(20, min_periods=5).std(ddof=0)
+    bb_mid = float(bb_mid_s.iloc[-1]) if pd.notna(bb_mid_s.iloc[-1]) else last_close
+    bb_std = float(bb_std_s.iloc[-1]) if pd.notna(bb_std_s.iloc[-1]) else 0.0
+    bb_upper = bb_mid + 2.0 * bb_std
+    bb_lower = bb_mid - 2.0 * bb_std
+    bb_pos_pct = ((last_close - bb_lower) / (bb_upper - bb_lower) * 100.0) if (bb_upper > bb_lower) else 50.0
+
+    # Volume ratio vs 20-bar average
+    vol_avg = float(vol.rolling(20, min_periods=5).mean().iloc[-1]) if len(vol) >= 5 else 0.0
+    last_vol = float(vol.iloc[-1]) if len(vol) else 0.0
+    vol_ratio = (last_vol / vol_avg) if vol_avg > 0 else 1.0
+
+    indicators = {
+        "close": round(last_close, 4),
+        "ema12": round(ema12, 4),
+        "ema36": round(ema36, 4),
+        "ema_gap_pct": round(ema_gap_pct, 3),
+        "rsi14": round(rsi14, 2),
+        "adx14": round(adx14, 2),
+        "atr14": round(atr14, 4),
+        "atr_pct": round(atr_pct, 3),
+        "body_atr": round(body_atr, 2),
+        "bb_upper": round(bb_upper, 4),
+        "bb_mid": round(bb_mid, 4),
+        "bb_lower": round(bb_lower, 4),
+        "bb_pos_pct": round(bb_pos_pct, 1),
+        "vol_ratio": round(vol_ratio, 2),
+    }
+
+    reasons: list[dict[str, Any]] = []
+
+    # 1. Regime & Trend alignment
+    ema_bias = "Tăng (EMA12 > EMA36)" if ema12 >= ema36 else "Giảm (EMA12 < EMA36)"
+    adx_strength = "Mạnh" if adx14 >= 25 else ("Trung bình" if adx14 >= 18 else "Yếu / Đi ngang")
+    trend_aligned = (direction == "LONG" and ema12 >= ema36) or (direction == "SHORT" and ema12 <= ema36)
+    reasons.append(
+        {
+            "title": "Bối cảnh thị trường & Xu hướng",
+            "value": f"{regime} · ADX {adx14:.1f}",
+            "status": "PASS" if (direction == "FLAT" or trend_aligned) else "WARN",
+            "detail": (
+                f"Trạng thái: {trend_regime} / {vol_regime}. {ema_bias} (lệch {ema_gap_pct:+.2f}%), "
+                f"sức mạnh xu hướng {adx_strength} (ADX={adx14:.1f})."
+                + (
+                    " Lệnh đi ngược EMA chính — cần bám sát SL."
+                    if (direction in {"LONG", "SHORT"} and not trend_aligned)
+                    else ""
+                )
+            ),
+        }
+    )
+
+    # 2. Strategy Trigger explanation
+    strat_desc = _STRATEGY_EXPLANATIONS.get(strategy_name, "Tín hiệu tổng hợp từ chiến lược đang kích hoạt.")
+    if action == "CASH":
+        reasons.append(
+            {
+                "title": "Cơ chế kích hoạt",
+                "value": "CỔNG CASH (KHÓA)",
+                "status": "WARN",
+                "detail": f"Chế độ {regime} không có chiến lược đạt chuẩn lãi ròng khi huấn luyện → hệ thống khóa giao dịch để bảo vệ vốn.",
+            }
+        )
+    else:
+        reasons.append(
+            {
+                "title": "Logic chiến lược kích hoạt",
+                "value": strategy_name,
+                "status": "PASS" if action in {"BUY", "SELL"} else "INFO",
+                "detail": strat_desc,
+            }
+        )
+
+    # 3. Historical reliability from PolicyMap (if applicable)
+    if policy_entry is not None and not getattr(policy_entry, "is_cash", True):
+        pf_is = float(getattr(policy_entry, "train_profit_factor", 0.0) or 0.0)
+        ret_is = float(getattr(policy_entry, "train_return_pct", 0.0) or 0.0)
+        tr_is = int(getattr(policy_entry, "train_trades", 0) or 0)
+        reasons.append(
+            {
+                "title": "Độ tin cậy lúc Train (PolicyMap)",
+                "value": f"PF {pf_is:.2f} · {tr_is} lệnh",
+                "status": "PASS" if (pf_is >= 1.3 and tr_is >= 10) else ("WARN" if tr_is < 8 else "INFO"),
+                "detail": f"Trong giai đoạn học ở chế độ {regime}, chiến lược đạt Return {ret_is:+.2f}%, Profit Factor {pf_is:.2f} trên {tr_is} lệnh ({getattr(policy_entry, 'reason', '')}).",
+            }
+        )
+
+    # 4. Momentum, Volatility & Volume confirmation
+    rsi_zone = "Quá mua (>70)" if rsi14 >= 70 else ("Quá bán (<30)" if rsi14 <= 30 else "Trung tính")
+    vol_note = "Khối lượng bùng nổ" if vol_ratio >= 1.3 else ("Khối lượng trung bình" if vol_ratio >= 0.8 else "Khối lượng thấp")
+    reasons.append(
+        {
+            "title": "Động lượng, Biên độ & Khối lượng",
+            "value": f"RSI {rsi14:.1f} · Vol {vol_ratio:.2f}×",
+            "status": "PASS" if vol_ratio >= 1.0 else "INFO",
+            "detail": (
+                f"RSI(14) = {rsi14:.1f} ({rsi_zone}), vị trí trong Bollinger = {bb_pos_pct:.0f}%. "
+                f"ATR(14) = {atr14:.2f} ({atr_pct:.2f}%), thân nến = {body_atr:.2f}×ATR, {vol_note} ({vol_ratio:.2f}× TB 20 nến)."
+            ),
+        }
+    )
+
+    # 5. Risk & SL/TP safety check vs ATR
+    if trade_plan is not None and trade_plan.get("sl_distance") is not None and atr14 > 0:
+        sl_in_atr = float(trade_plan["sl_distance"]) / atr14
+        rr = trade_plan.get("rr_ratio")
+        sl_ok = sl_in_atr >= 1.0
+        reasons.append(
+            {
+                "title": "Đánh giá an toàn SL / TP theo ATR",
+                "value": f"SL = {sl_in_atr:.2f}×ATR" + (f" · R:R 1:{rr:.1f}" if rr else ""),
+                "status": "PASS" if sl_ok else "WARN",
+                "detail": (
+                    f"Khoảng cách SL ({trade_plan['sl_distance']:.2f}) bằng {sl_in_atr:.2f} lần ATR(14) hiện tại ({atr14:.2f}). "
+                    + (
+                        "Độ rộng SL hợp lý, đủ tránh nhiễu râu nến bình thường."
+                        if sl_ok
+                        else "Cảnh báo: SL nhỏ hơn 1×ATR — khá sát râu nến hiện tại, dễ bị quét SL nếu giá giật."
+                    )
+                ),
+            }
+        )
+
+    # Final concise conclusion
+    if action == "BUY":
+        conclusion = (
+            f"KẾT LUẬN MUA (LONG): {strategy_name} xác nhận điểm vào mua trong pha {regime} "
+            f"(Close {last_close:.2f}, ADX {adx14:.1f}, RSI {rsi14:.1f}, Vol {vol_ratio:.2f}×). "
+            + ("Xu hướng EMA đồng thuận." if trend_aligned else "Lưu ý lệnh đánh hồi/ngược EMA, tuân thủ chặt SL.")
+        )
+    elif action == "SELL":
+        conclusion = (
+            f"KẾT LUẬN BÁN (SHORT): {strategy_name} xác nhận điểm vào bán trong pha {regime} "
+            f"(Close {last_close:.2f}, ADX {adx14:.1f}, RSI {rsi14:.1f}, Vol {vol_ratio:.2f}×). "
+            + ("Xu hướng EMA đồng thuận." if trend_aligned else "Lưu ý lệnh đánh hồi/ngược EMA, cộng dư nhẹ spread khi đặt SL.")
+        )
+    elif action in {"HOLD_LONG", "HOLD_SHORT"} and open_pos_info:
+        side_vn = "MUA (LONG)" if action == "HOLD_LONG" else "BÁN (SHORT)"
+        conclusion = (
+            f"ĐANG GIỮ LỆNH {side_vn}: Vị thế mở tại {open_pos_info['entry_price']:.2f} "
+            f"(tạm tính {open_pos_info['unrealized_pnl_pct']:+.2f}%). Chiến lược {strategy_name} chưa phát tín hiệu thoát — tiếp tục giữ theo SL/TP."
+        )
+    elif action == "EXIT":
+        conclusion = f"KẾT LUẬN THOÁT LỆNH: {strategy_name} vừa phát tín hiệu đóng vị thế tại {last_close:.2f} — nên chốt lệnh đang giữ."
+    elif action == "CASH":
+        conclusion = f"KẾT LUẬN ĐỨNG NGOÀI: Thị trường đang ở {regime} (bị khóa bởi cổng CASH). Giữ nguyên tiền mặt, chờ đổi chế độ."
+    else:
+        conclusion = f"CHỜ XÁC NHẬN: {strategy_name} đang theo dõi chế độ {regime} (Close {last_close:.2f}, RSI {rsi14:.1f}, ADX {adx14:.1f}) nhưng chưa hội tụ đủ điều kiện vào lệnh."
+
+    return {
+        "indicators": indicators,
+        "reasons": reasons,
+        "conclusion": conclusion,
+    }
 
 
 def _ts_to_unix(val: Any) -> int:
@@ -195,6 +430,8 @@ class QuantWebAdapter:
         dataset_store: DatasetStore | None = None,
         max_history: int = 50,
         history_dir: Path | str | None = None,
+        policies_dir: Path | str | None = None,
+        news_dir: Path | str | None = None,
     ) -> None:
         self.datasets = dataset_store or DatasetStore()
         self._service = BacktestService()
@@ -205,6 +442,12 @@ class QuantWebAdapter:
             if history_dir is not None
             else Path(__file__).resolve().parents[1] / "reports" / "history"
         )
+        self._policies_dir: Path = (
+            Path(policies_dir)
+            if policies_dir is not None
+            else Path(__file__).resolve().parents[1] / "reports" / "policies"
+        )
+        self.news = XauNewsService(news_dir=news_dir)
         self._load_persisted_history()
 
     def _load_persisted_history(self) -> None:
@@ -678,9 +921,13 @@ class QuantWebAdapter:
 
         if mode == "POLICY_MAP":
             pm_raw = payload.get("policy_map")
+            policy_id = payload.get("policy_id")
+            if (not isinstance(pm_raw, dict) or "policy_by_regime" not in pm_raw) and policy_id:
+                saved_pol = self.get_saved_policy(str(policy_id))
+                pm_raw = saved_pol.get("policy_map")
             if not isinstance(pm_raw, dict) or "policy_by_regime" not in pm_raw:
                 raise ValueError(
-                    "Thiếu RegimePolicyMap hợp lệ. Hãy huấn luyện ở Tab Regime Auto-Bot hoặc tải file RegimePolicyMap (.json)."
+                    "Thiếu RegimePolicyMap hợp lệ. Hãy chọn 1 Policy trong Kho Lưu Trữ, huấn luyện ở Tab Regime Auto-Bot, hoặc nạp file JSON."
                 )
             policy_map = RegimePolicyMap.from_dict(pm_raw)
             transition_policy = TransitionPolicy(str(payload.get("transition_policy", "HOLD_UNTIL_EXIT")).upper())
@@ -919,6 +1166,49 @@ class QuantWebAdapter:
             )
             chart_markers.sort(key=lambda m: m["time"])
 
+        # Evaluate USD High-Impact News Guard (Execution Risk Filter)
+        enable_news_guard = bool(payload.get("enable_news_guard", True))
+        news_before_min = max(0, min(180, int(payload.get("news_before_min", 30))))
+        news_after_min = max(0, min(180, int(payload.get("news_after_min", 20))))
+        news_brief = self.news.get_brief(
+            force_refresh=False,
+            before_min=news_before_min,
+            after_min=news_after_min,
+        )
+        news_guard = news_brief.get("news_guard") or {}
+        raw_action = action
+        if enable_news_guard and news_guard.get("should_block_entry") and action in {"BUY", "SELL"}:
+            action = "NEWS_GUARD"
+            action_label = "TẠM KHÓA VÀO LỆNH (TIN ĐỎ USD)"
+            direction = "FLAT"
+            explanation = f"Tín hiệu gốc là {raw_action} nhưng đã bị News Guard tạm khóa: {news_guard.get('message', '')}"
+            trade_plan = None
+
+        active_policy_entry = policy_map.policy_by_regime.get(last_regime) if policy_map is not None else None
+        analysis = _build_signal_analysis(
+            df,
+            action=action,
+            direction=direction,
+            regime=last_regime,
+            trend_regime=last_trend,
+            vol_regime=last_vol,
+            strategy_name=active_strategy_name,
+            policy_entry=active_policy_entry,
+            trade_plan=trade_plan,
+            open_pos_info=open_pos_info,
+        )
+        if action == "NEWS_GUARD":
+            analysis["conclusion"] = f"TẠM KHÓA BỞI NEWS GUARD: Tín hiệu gốc là {raw_action}, nhưng {news_guard.get('message', 'đang sát giờ tin đỏ USD.')}"
+        ng_status = str(news_guard.get("status") or "CLEAR")
+        analysis["reasons"].append(
+            {
+                "title": "Kiểm tra Tin Đỏ USD (News Guard)",
+                "value": "ĐANG KHÓA TIN" if ng_status == "ACTIVE_LOCK" else ("SẮP CÓ TIN ĐỎ" if ng_status == "UPCOMING_WARN" else "AN TOÀN"),
+                "status": "WARN" if ng_status in {"ACTIVE_LOCK", "UPCOMING_WARN"} else "PASS",
+                "detail": str(news_guard.get("message") or "Không có tin đỏ USD gần thời điểm hiện tại."),
+            }
+        )
+
         duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return sanitize_for_json(
             {
@@ -927,8 +1217,10 @@ class QuantWebAdapter:
                 "bars_scanned": int(len(df)),
                 "duration_ms": duration_ms,
                 "mt5_refresh": mt5_refresh,
+                "news_guard": news_guard,
                 "signal": {
                     "action": action,
+                    "raw_action": raw_action,
                     "action_label": action_label,
                     "direction": direction,
                     "explanation": explanation,
@@ -944,6 +1236,7 @@ class QuantWebAdapter:
                     "policy_reason": policy_reason,
                     "trade_plan": trade_plan,
                     "open_position": open_pos_info,
+                    "analysis": analysis,
                 },
                 "recent_signals": list(reversed(emitted_signals[-15:])),
                 "candles": _serialize_ohlcv(df_chart),
@@ -1035,3 +1328,113 @@ class QuantWebAdapter:
         if "markdown" not in data and m_path.exists():
             data["markdown"] = m_path.read_text(encoding="utf-8")
         return sanitize_for_json(data)
+
+    # ── Persistent Regime Policy Vault ──────────────────────────────────────
+    def save_policy_to_vault(self, payload: dict[str, Any]) -> dict[str, Any]:
+        pm_raw = payload.get("policy_map")
+        if not isinstance(pm_raw, dict) or "policy_by_regime" not in pm_raw:
+            raise ValueError("Thiếu RegimePolicyMap hợp lệ để lưu vào kho.")
+        # Validate schema cleanly
+        pm_obj = RegimePolicyMap.from_dict(pm_raw)
+        policy_id = f"POL-{uuid.uuid4().hex[:8].upper()}"
+        dataset_id = str(payload.get("dataset_id") or "")
+        preset = str(payload.get("preset") or "")
+        gran = pm_obj.detector_config.granularity.value
+        default_name = f"{dataset_id.replace('sqlite:', '') or 'Regime'} · {preset or gran} · {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M')}"
+        name = str(payload.get("name") or "").strip() or default_name
+        active_cnt = sum(1 for e in pm_obj.policy_by_regime.values() if not e.is_cash)
+        total_cnt = len(pm_obj.policy_by_regime)
+        oos_metrics = payload.get("oos_metrics") or {}
+        record = {
+            "policy_id": policy_id,
+            "name": name,
+            "dataset_id": dataset_id,
+            "preset": preset,
+            "granularity": gran,
+            "transition_policy": str(payload.get("transition_policy") or "HOLD_UNTIL_EXIT").upper(),
+            "created_at": pd.Timestamp.now("UTC").isoformat(),
+            "active_regimes": active_cnt,
+            "total_regimes": total_cnt,
+            "oos_summary": {
+                "total_return_pct": float(oos_metrics.get("total_return_pct", 0.0) or 0.0),
+                "profit_factor": float(oos_metrics.get("profit_factor", 0.0) or 0.0),
+                "max_drawdown_pct": float(oos_metrics.get("max_drawdown_pct", 0.0) or 0.0),
+                "total_trades": int(oos_metrics.get("total_trades", 0) or 0),
+            },
+            "engine_config": sanitize_for_json(payload.get("engine_config") or {}),
+            "policy_map": pm_obj.to_dict(),
+        }
+        self._policies_dir.mkdir(parents=True, exist_ok=True)
+        out_path = self._policies_dir / f"{policy_id}.json"
+        out_path.write_text(json.dumps(sanitize_for_json(record), indent=2, ensure_ascii=False), encoding="utf-8")
+        return sanitize_for_json(record)
+
+    def list_saved_policies(self) -> list[dict[str, Any]]:
+        if not self._policies_dir.exists():
+            return []
+        items: list[dict[str, Any]] = []
+        for jf in sorted(self._policies_dir.glob("POL-*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+            try:
+                data = json.loads(jf.read_text(encoding="utf-8"))
+                if not isinstance(data, dict) or not data.get("policy_id"):
+                    continue
+                items.append(
+                    {
+                        "policy_id": data["policy_id"],
+                        "name": data.get("name", data["policy_id"]),
+                        "dataset_id": data.get("dataset_id", ""),
+                        "preset": data.get("preset", ""),
+                        "granularity": data.get("granularity", ""),
+                        "transition_policy": data.get("transition_policy", "HOLD_UNTIL_EXIT"),
+                        "created_at": data.get("created_at", ""),
+                        "active_regimes": int(data.get("active_regimes", 0)),
+                        "total_regimes": int(data.get("total_regimes", 0)),
+                        "oos_summary": data.get("oos_summary") or {},
+                        "engine_config": data.get("engine_config") or {},
+                    }
+                )
+            except Exception:
+                continue
+        return sanitize_for_json(items)
+
+    def get_saved_policy(self, policy_id: str) -> dict[str, Any]:
+        safe_id = Path(str(policy_id)).name
+        j_path = self._policies_dir / f"{safe_id}.json"
+        if not j_path.exists():
+            raise KeyError(f"Không tìm thấy Policy '{policy_id}' trong kho lưu trữ.")
+        return sanitize_for_json(json.loads(j_path.read_text(encoding="utf-8")))
+
+    def delete_saved_policy(self, policy_id: str) -> bool:
+        safe_id = Path(str(policy_id)).name
+        j_path = self._policies_dir / f"{safe_id}.json"
+        if not j_path.exists():
+            raise KeyError(f"Không tìm thấy Policy '{policy_id}' trong kho lưu trữ.")
+        j_path.unlink()
+        return True
+
+    # ── XAUUSD News Guard & Daily Brief ─────────────────────────────────────
+    def get_xau_news_brief(
+        self,
+        *,
+        force_refresh: bool = False,
+        before_min: int = 30,
+        after_min: int = 20,
+    ) -> dict[str, Any]:
+        return sanitize_for_json(
+            self.news.get_brief(
+                force_refresh=force_refresh,
+                before_min=before_min,
+                after_min=after_min,
+            )
+        )
+
+    def add_custom_news_event(self, payload: dict[str, Any]) -> dict[str, Any]:
+        ev = self.news.add_custom_event(
+            title=str(payload.get("title") or ""),
+            time_iso=str(payload.get("time_iso") or ""),
+            impact=str(payload.get("impact") or "HIGH"),
+        )
+        return sanitize_for_json(ev)
+
+    def delete_custom_news_event(self, event_id: str) -> bool:
+        return self.news.delete_custom_event(event_id)

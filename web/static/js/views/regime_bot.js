@@ -122,15 +122,21 @@ export function mountRegimeBot(root, ctx) {
           </button>
         </div>
 
-        <button type="button" id="rg-download-policy" class="btn btn-secondary btn-full" disabled>
-          <i data-lucide="file-json"></i>
-          <span>Tải RegimePolicyMap (.json)</span>
+        <button type="button" id="rg-save-vault" class="btn btn-primary btn-full" disabled style="background:#0EA5E9; border-color:#0EA5E9;">
+          <i data-lucide="bookmark-plus"></i>
+          <span>Lưu Vào Kho Policy (Không Cần Tải File)</span>
         </button>
 
-        <button type="button" id="rg-weekly-report" class="btn btn-secondary btn-full" disabled>
-          <i data-lucide="file-text"></i>
-          <span>Xuất Báo Cáo Tuần (AI Audit)</span>
-        </button>
+        <div class="grid-2">
+          <button type="button" id="rg-weekly-report" class="btn btn-secondary btn-full" disabled>
+            <i data-lucide="file-text"></i>
+            <span>Báo Cáo Tuần</span>
+          </button>
+          <button type="button" id="rg-download-policy" class="btn btn-secondary btn-full" disabled>
+            <i data-lucide="file-json"></i>
+            <span>Tải .JSON</span>
+          </button>
+        </div>
       </section>
 
       <section class="stack" aria-label="Kết quả Regime Bot">
@@ -190,6 +196,7 @@ export function mountRegimeBot(root, ctx) {
   const runBtn = root.querySelector("#rg-run-btn");
   const stopBtn = root.querySelector("#rg-stop-btn");
   const resetBtn = root.querySelector("#rg-reset-btn");
+  const saveVaultBtn = root.querySelector("#rg-save-vault");
   const dlBtn = root.querySelector("#rg-download-policy");
   const weeklyBtn = root.querySelector("#rg-weekly-report");
   let activeController = null;
@@ -337,6 +344,7 @@ export function mountRegimeBot(root, ctx) {
     `
       : `<div class="empty-state">Không có bản ghi decision_log.</div>`;
 
+    saveVaultBtn.disabled = !data.policy_map;
     dlBtn.disabled = !data.policy_map;
     weeklyBtn.disabled = !data.policy_map;
     renderIcons();
@@ -375,6 +383,7 @@ export function mountRegimeBot(root, ctx) {
     root.querySelector("#rg-heatmap-wrap").innerHTML = `<div class="empty-state">Chưa có ma trận huấn luyện.</div>`;
     root.querySelector("#rg-eq-chart").innerHTML = `<div class="empty-state">Chưa có dữ liệu Equity OOS.</div>`;
     root.querySelector("#rg-decision-wrap").innerHTML = `<div class="empty-state">Chưa có nhật ký điều phối.</div>`;
+    saveVaultBtn.disabled = true;
     dlBtn.disabled = true;
     weeklyBtn.disabled = true;
     renderIcons();
@@ -434,6 +443,44 @@ export function mountRegimeBot(root, ctx) {
   runBtn.addEventListener("click", executeRun);
   stopBtn.addEventListener("click", () => stopRun(false));
   resetBtn.addEventListener("click", resetView);
+  saveVaultBtn.addEventListener("click", async () => {
+    if (!lastResult?.policy_map) return;
+    const dsLabel = String(lastResult.dataset_id || ctx.state.datasetId || "").replace(/^sqlite:/i, "");
+    const presetVal = lastResult.preset || root.querySelector("#rg-preset").value;
+    const granVal = root.querySelector("#rg-granularity").value;
+    const defaultName = `${dsLabel} · ${presetVal} · ${granVal}`;
+    const customName = window.prompt("Đặt tên gợi nhớ cho bản Regime Policy này:", defaultName);
+    if (customName === null) return; // user cancelled prompt
+
+    saveVaultBtn.disabled = true;
+    try {
+      const slPct = (parseFloat(root.querySelector("#rg-sl").value) || 0) / 100.0;
+      const tpPct = (parseFloat(root.querySelector("#rg-tp").value) || 0) / 100.0;
+      const feeRate = (parseFloat(root.querySelector("#rg-fee").value) || 0) / 100.0;
+      const slipRate = (parseFloat(root.querySelector("#rg-slip").value) || 0) / 100.0;
+      const resp = await apiPost("/api/policies", {
+        name: customName.trim() || defaultName,
+        dataset_id: lastResult.dataset_id || ctx.state.datasetId,
+        preset: presetVal,
+        transition_policy: lastResult.transition_policy || root.querySelector("#rg-transition").value,
+        oos_metrics: lastResult.oos_metrics || {},
+        engine_config: {
+          fee_rate: feeRate,
+          slippage_rate: slipRate,
+          stop_loss_pct: slPct > 0 ? slPct : null,
+          take_profit_pct: tpPct > 0 ? tpPct : null,
+        },
+        policy_map: lastResult.policy_map,
+      });
+      const saved = resp.policy;
+      ctx.state.selectedPolicyId = saved.policy_id;
+      ctx.toast(`Đã lưu '${saved.name}' vào Kho Policy! Sang Live Signal chọn trực tiếp là chạy ngay.`, "success");
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    } finally {
+      saveVaultBtn.disabled = !lastResult?.policy_map;
+    }
+  });
   dlBtn.addEventListener("click", () => {
     if (!lastResult?.policy_map) return;
     downloadTextFile(

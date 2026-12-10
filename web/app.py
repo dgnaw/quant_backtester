@@ -28,6 +28,14 @@ def create_app(adapter: QuantWebAdapter | None = None) -> Flask:
     )
     app.config["JSON_SORT_KEYS"] = False
     app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB CSV limit
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+
+    @app.after_request
+    def _no_cache_static(response: Any) -> Any:
+        if request.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+        return response
 
     svc = adapter or QuantWebAdapter(DatasetStore())
     app.extensions["quant_adapter"] = svc
@@ -150,6 +158,69 @@ def create_app(adapter: QuantWebAdapter | None = None) -> Flask:
         try:
             item = svc.get_weekly_report(report_id)
             return jsonify({"ok": True, "item": item})
+        except KeyError as exc:
+            return _json_error(str(exc), 404, "NotFound")
+
+    @app.get("/api/policies")
+    def api_policies_list() -> Any:
+        return jsonify({"ok": True, "policies": svc.list_saved_policies()})
+
+    @app.post("/api/policies")
+    def api_policies_save() -> Any:
+        payload = request.get_json(silent=True) or {}
+        try:
+            item = svc.save_policy_to_vault(payload)
+            return jsonify({"ok": True, "policy": item})
+        except (KeyError, ValueError, TypeError) as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.get("/api/policies/<policy_id>")
+    def api_policies_detail(policy_id: str) -> Any:
+        try:
+            item = svc.get_saved_policy(policy_id)
+            return jsonify({"ok": True, "policy": item})
+        except KeyError as exc:
+            return _json_error(str(exc), 404, "NotFound")
+
+    @app.delete("/api/policies/<policy_id>")
+    def api_policies_delete(policy_id: str) -> Any:
+        try:
+            svc.delete_saved_policy(policy_id)
+            return jsonify({"ok": True, "deleted": policy_id})
+        except KeyError as exc:
+            return _json_error(str(exc), 404, "NotFound")
+
+    @app.get("/api/news/xauusd")
+    def api_news_xauusd() -> Any:
+        try:
+            refresh = str(request.args.get("refresh", "0")).lower() in {"1", "true", "yes"}
+            before_min = int(request.args.get("before_min", 30))
+            after_min = int(request.args.get("after_min", 20))
+            brief = svc.get_xau_news_brief(
+                force_refresh=refresh,
+                before_min=before_min,
+                after_min=after_min,
+            )
+            return jsonify({"ok": True, "data": brief})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.post("/api/news/events")
+    def api_news_add_event() -> Any:
+        payload = request.get_json(silent=True) or {}
+        try:
+            ev = svc.add_custom_news_event(payload)
+            return jsonify({"ok": True, "event": ev})
+        except (KeyError, ValueError, TypeError) as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+
+    @app.delete("/api/news/events/<event_id>")
+    def api_news_delete_event(event_id: str) -> Any:
+        try:
+            svc.delete_custom_news_event(event_id)
+            return jsonify({"ok": True, "deleted": event_id})
         except KeyError as exc:
             return _json_error(str(exc), 404, "NotFound")
 

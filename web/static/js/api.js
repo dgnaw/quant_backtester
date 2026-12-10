@@ -25,6 +25,18 @@ export async function apiPost(path, payload, options = {}) {
   return body;
 }
 
+export async function apiDelete(path) {
+  const res = await fetch(path, {
+    method: "DELETE",
+    headers: { Accept: "application/json" },
+  });
+  const body = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  if (!res.ok || body.ok === false) {
+    throw new Error(body.error || `Request failed (${res.status})`);
+  }
+  return body;
+}
+
 export function isAbortError(err) {
   return !!err && (err.name === "AbortError" || String(err.message || "").toLowerCase().includes("aborted"));
 }

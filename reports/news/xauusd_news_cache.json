@@ -1,0 +1,238 @@
+{
+  "fetched_unix": 1796919662.1600943,
+  "fetched_at": "2026-12-10 23:21:04 VN",
+  "calendar_events": [
+    {
+      "event_id": "FF-42-1796740200",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "MEDIUM",
+      "title": "Treasury Sec Bessent Speaks",
+      "time_utc": "2026-12-08T14:30:00+00:00",
+      "time_vn": "2026-12-08 21:30",
+      "unix_time": 1796740200,
+      "forecast": "",
+      "previous": "",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-63-1796842800",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "Federal Funds Rate",
+      "time_utc": "2026-12-09T19:00:00+00:00",
+      "time_vn": "2026-12-10 02:00",
+      "unix_time": 1796842800,
+      "forecast": "4.25%",
+      "previous": "4.00%",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-64-1796842800",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "FOMC Economic Projections",
+      "time_utc": "2026-12-09T19:00:00+00:00",
+      "time_vn": "2026-12-10 02:00",
+      "unix_time": 1796842800,
+      "forecast": "",
+      "previous": "",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-65-1796842800",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "FOMC Statement",
+      "time_utc": "2026-12-09T19:00:00+00:00",
+      "time_vn": "2026-12-10 02:00",
+      "unix_time": 1796842800,
+      "forecast": "",
+      "previous": "",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-66-1796844600",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "FOMC Press Conference",
+      "time_utc": "2026-12-09T19:30:00+00:00",
+      "time_vn": "2026-12-10 02:30",
+      "unix_time": 1796844600,
+      "forecast": "",
+      "previous": "",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-76-1796909400",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "Core CPI m/m",
+      "time_utc": "2026-12-10T13:30:00+00:00",
+      "time_vn": "2026-12-10 20:30",
+      "unix_time": 1796909400,
+      "forecast": "0.2%",
+      "previous": "0.3%",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-77-1796909400",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "Core CPI y/y",
+      "time_utc": "2026-12-10T13:30:00+00:00",
+      "time_vn": "2026-12-10 20:30",
+      "unix_time": 1796909400,
+      "forecast": "2.9%",
+      "previous": "2.6%",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-78-1796909400",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "CPI m/m",
+      "time_utc": "2026-12-10T13:30:00+00:00",
+      "time_vn": "2026-12-10 20:30",
+      "unix_time": 1796909400,
+      "forecast": "-0.1%",
+      "previous": "0.4%",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-79-1796909400",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "HIGH",
+      "title": "CPI y/y",
+      "time_utc": "2026-12-10T13:30:00+00:00",
+      "time_vn": "2026-12-10 20:30",
+      "unix_time": 1796909400,
+      "forecast": "3.7%",
+      "previous": "3.7%",
+      "is_custom": false
+    },
+    {
+      "event_id": "FF-103-1797015600",
+      "source": "FOREXFACTORY",
+      "country": "USD",
+      "impact": "MEDIUM",
+      "title": "FOMC Member Waller Speaks",
+      "time_utc": "2026-12-11T19:00:00+00:00",
+      "time_vn": "2026-12-12 02:00",
+      "unix_time": 1797015600,
+      "forecast": "",
+      "previous": "",
+      "is_custom": false
+    }
+  ],
+  "headlines": [
+    {
+      "title": "Gold Price Forecast: Fed Hike Risks Slow Recovery Ahead of CPI - FXEmpire",
+      "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxPTUc4VXp4SDl1LXFXXzBkSEdqdTdVZ0hZMXpHTW5LSjBMem1sZENPeXJhNGJDRlRsS0hieEhZSWlzam1LUHYwcFp6MVZ0RXFyRFN5M0FvT2o0X3RNT1A0eTdQb3BMYlhkVjZNWlNxTGpJOW5ubkVhQkJTNEFSbnhVRjcxZFlHYWQ5TWNYNXVBUjJYblhQYVVIZ3BtbDE0RkNOSDVWb3lrRW1FODUzUkNjTGtR?oc=5",
+      "source": "FXEmpire",
+      "time_utc": "2026-12-10T12:23:20+00:00",
+      "time_vn": "12-10 19:23",
+      "unix_time": 1796905400,
+      "sentiment": "NEUTRAL",
+      "sentiment_score": 0
+    },
+    {
+      "title": "Gold Price Analysis Today | Forex Gold Analysis | XAU/USD Analysis - December 10, 2026 - Mitrade",
+      "link": "https://news.google.com/rss/articles/CBMilAFBVV95cUxOXzdrOU11UVpkak4yVC1qOXJ1Q3J6c0cySDlqUUVIaG1qYkZyaGdvTXVaX2syS2wtdlRPblpUY0dsT0drSGNOQ0FkSWZDdWtwNVozWTdSd0xnc2xYNmNkaURheWFySjVrUElQQmFPMGtMdktLbG9pSTdLNXhiN210eEFONkZ6WkhzVmFyMGRaR2hqRm9r?oc=5",
+      "source": "Mitrade",
+      "time_utc": "2026-12-10T09:53:33+00:00",
+      "time_vn": "12-10 16:53",
+      "unix_time": 1796896413,
+      "sentiment": "NEUTRAL",
+      "sentiment_score": 0
+    },
+    {
+      "title": "Gold price today: Gold slides 1.3% as Fed hikes and signals more in 2027 - TradingView",
+      "link": "https://news.google.com/rss/articles/CBMixgFBVV95cUxNNzdCMW5oTlpEWVpPZkxZcWppTmNraGpOMFN6bFpEX3h4S1lCUklOeGtJUGRYWGh1WjBwZnJ0aVAxNHVPYVhueXFyMnZOVEM3UTlXOHkxNkZxOWxOS1NGNVNzVHJ6VzYyT01CWlg2bUZrbUw3YnZtUENXNnFmVnhPQTJQS3hsa0w3aUFZa3Z4YmVpMDI0NmNNM1dNOEx2M19aeVBYUnlIZzJNZUd4SEdNaFNyWUJpWU9XUjZvTWVjUFIwSlE5dnc?oc=5",
+      "source": "TradingView",
+      "time_utc": "2026-12-09T20:18:35+00:00",
+      "time_vn": "12-10 03:18",
+      "unix_time": 1796847515,
+      "sentiment": "BEARISH",
+      "sentiment_score": -1
+    },
+    {
+      "title": "Gold price slips as Fed signals more rate hikes ahead in 2027 - Mining.com",
+      "link": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNVE15SHlMSXI4N3ZZbWdUOU5QcGsteWViMm5tc0UwWWQ2U3d3eFVwUkJIVmZVUFlzcFA2U1AzLWY1SjFLbFRTZ3R6LTV3R2xjSmFEX3I3bHBXZ3d4V2xYLVVNN1pIZm9VNmxvQ09YVzFqdm9UNHhEeHJ1WkY5cU1OYlJBbS1FOHE3b3NKWHowSnlUR00?oc=5",
+      "source": "Mining.com",
+      "time_utc": "2026-12-09T20:14:04+00:00",
+      "time_vn": "12-10 03:14",
+      "unix_time": 1796847244,
+      "sentiment": "BEARISH",
+      "sentiment_score": -1
+    },
+    {
+      "title": "Gold price slides as Fed signals 50 bps more tightening in 2027 - www.tmgm.com",
+      "link": "https://news.google.com/rss/articles/CBMizAFBVV95cUxNeUMzamxrcWRlejNDbkU1M0ZxcDIzLXpYZXA5M2NGRlNCSDhiX3FzVk5RR3dZNG92QzZQbVozUm03YTBMMS1uSS1YUTJRU2NQQUFXT3h5aEdfbGFJXzc5WVl3TjBXQnEtTzJfR0xUUkFwdU1mazBDWHNrUjl0UlJ1WVZCS3ZYY2VGdGZxbVRTWnBDa2NlV0ZHbTBJOGNhcDJsOXkxMlI1V3FvZUdKMG5IcnQwSlNPY1QwM0hKdnRIdG95cGJJMHplbmZnSk4?oc=5",
+      "source": "www.tmgm.com",
+      "time_utc": "2026-12-09T20:03:43+00:00",
+      "time_vn": "12-10 03:03",
+      "unix_time": 1796846623,
+      "sentiment": "BEARISH",
+      "sentiment_score": -1
+    },
+    {
+      "title": "Gold price nears $3,800 as Fed decision puts 2027 rates in focus - FXStreet",
+      "link": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxPZlppenl5UHhaN2sxRGRHeFpDUWpKYmtqY3pUWGlpZnlRcXB4VWMwWGhlbWlQMjhPY0tDUWVSZFRlQ2dhR252TWxheFNQM205d2Y5TV9JNzh6NTY2Wm82WUVhdVkwSkt6NnhtRkZhQXludUJRczF1YWx3U3IxMlhjcTZPS1AwcGpibzRvZi1DM1E3Yk80QVZBUGtyQmd6U3dZOTkwZU0yTGtFdw?oc=5",
+      "source": "FXStreet",
+      "time_utc": "2026-12-09T18:03:55+00:00",
+      "time_vn": "12-10 01:03",
+      "unix_time": 1796839435,
+      "sentiment": "NEUTRAL",
+      "sentiment_score": 0
+    },
+    {
+      "title": "Fed Could Trigger Gold Price Rally Even If Interest Rates Rise, Analysts Say - Forbes",
+      "link": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxNRGFWSEFwd3hRdHZtaEFhVjVHQWVnTkkyZnB0U2kyMm5FZHQ4Yk1kenVxai1SVmxOQXlObDJOME5lMHVTYmszeldJZC1mMnJ2LTI5a0dmY0gzRkxhYW5XdnVMcG9JMk9oMkVjRHJvcUpJNXM0Yml1ekE1YWdtTUp0UWlxZEtJTlNBZG0yTUJHN05MaTI4MUNrMTd4SXdIbnJRTnlpOUtDTnN3QQ?oc=5",
+      "source": "Forbes",
+      "time_utc": "2026-12-09T15:40:02+00:00",
+      "time_vn": "12-09 22:40",
+      "unix_time": 1796830802,
+      "sentiment": "BULLISH",
+      "sentiment_score": 1
+    },
+    {
+      "title": "Gold price seen struggling for 3-6 more months amid Fed tightening, Metals Focus says (GLD:NYSEARCA) - Seeking Alpha",
+      "link": "https://news.google.com/rss/articles/CBMixgFBVV95cUxOa1VmXy16VVRLLTA5cGh5bG0wSXZ3c2pNek00WUNOSTYzS0Rhbng5a0pMTDJEeGN1RlNkT2N2N1R6ZklYMlNJeDBqdGZuMGNLZVlGTXlJb0g5ZzN2ZVBGQ2FUSmREQ2Nodm8teE5RZ2VBWV9BMlJpeGZDYWF2Tmk3dFF3REZtOWNLM09PUFllNVpHX0tvOUtPN21UampfM0ZBT1MzeDAwRmFnY0dkYzgtQmZUendHT3JjaG01ajZ4cGFpdUxvaUE?oc=5",
+      "source": "Seeking Alpha",
+      "time_utc": "2026-12-08T22:40:55+00:00",
+      "time_vn": "12-09 05:40",
+      "unix_time": 1796769655,
+      "sentiment": "NEUTRAL",
+      "sentiment_score": 0
+    },
+    {
+      "title": "Gold price could struggle for another 3-6 months as Fed tightening weighs on demand – Metals Focus - Kitco",
+      "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxORXdnNk5XVk9UNVNkNDlpb281dTZZQTZkMDRMUldXazlVWEQxZC1FdGdFMzYwNWt2U29hVHpYMWp4Mm5ZVDZTTklVd0hVU1NPRFJLUmF3cEJ6Q2RSeWJvY0FfZG5MNEFRNld2S0V4alU4U2hjTHZMMXk4bGRSaEwwbVQ3cEFoamg0ZE94N3BpNHNKY1VkUnRoRU9DSkYtMkQ2Z2hud2U3dDRheWxyUTdSZGc5UzRCNm1UcHln?oc=5",
+      "source": "Kitco",
+      "time_utc": "2026-12-08T21:03:53+00:00",
+      "time_vn": "12-09 04:03",
+      "unix_time": 1796763833,
+      "sentiment": "NEUTRAL",
+      "sentiment_score": 0
+    },
+    {
+      "title": "Gold Technical Outlook: XAU/USD Rebounds 10%—Rally Faces Key Resistance Ahead of Fed - StoneX",
+      "link": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxNM2RfNGE4Z05HcHd1Z1RTRUxjVms4dGF6cVJyV25Ici1ubzVVa1R3THdSQThGNWJDZlZCbHVuc2FrbXdFelpSYXM1OC1SMjlVWVdIZGVnU3FuaUF3QkZ4WGg4cG1YWVMyMVZVMkcwTE9GSVZVU3VaWUwyTEZlZE84Z0g1bUx6dktvRDdDQmRrTElHbDlGdWxvWENReEtVMWhNUFJTUmEzS3BuVi1FVEMyQVl2M1V4aFlnRms0UE5hSFo5RHp6QlBCRmtSVURZVXE3UFhKOV94R3lTbm9ndmw3YUtqREw2aUM5R3c?oc=5",
+      "source": "StoneX",
+      "time_utc": "2026-12-08T16:04:59+00:00",
+      "time_vn": "12-08 23:04",
+      "unix_time": 1796745899,
+      "sentiment": "BULLISH",
+      "sentiment_score": 2
+    }
+  ]
+}

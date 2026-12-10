@@ -1,0 +1,2150 @@
+{
+  "run_id": "RUN-83DA9DF0",
+  "run_type": "REGIME_BOT",
+  "title": "Regime Bot (core_7 / HOLD_UNTIL_EXIT) @ synthetic_multi_regime_360",
+  "created_at": "2026-12-08T13:29:29.782464+00:00",
+  "summary": {
+    "total_return_pct": -0.3935825522450753,
+    "sharpe_annual": -53.39169114660427,
+    "max_drawdown_pct": -0.39358255224509753,
+    "total_trades": 7,
+    "regimes_mapped": 3
+  },
+  "payload": {
+    "dataset_id": "synthetic_multi_regime_360",
+    "preset": "core_7",
+    "transition_policy": "HOLD_UNTIL_EXIT",
+    "train_bars": 144,
+    "oos_bars": 96,
+    "split_time": 1736640000,
+    "duration_ms": 12685.63,
+    "policy_map": {
+      "schema_version": "1.0",
+      "detector_config": {
+        "trend_window": 20,
+        "vol_window": 20,
+        "trend_threshold": 0.85,
+        "adx_period": 14,
+        "adx_trend_threshold": 20.0,
+        "use_adx_confirmation": true,
+        "vol_threshold_method": "ROLLING_MEDIAN",
+        "vol_threshold_window": 100,
+        "vol_percentile": 0.5,
+        "fixed_vol_threshold": null,
+        "min_vol_history": 10,
+        "min_confirm_bars": 2,
+        "granularity": "TREND_ONLY"
+      },
+      "candidates": [
+        {
+          "candidate_id": "trend_ema",
+          "strategy_name": "ema_trend",
+          "params": {
+            "fast_period": 12,
+            "slow_period": 36,
+            "adx_threshold": 18.0
+          },
+          "family": "TREND"
+        },
+        {
+          "candidate_id": "range_rsi_bb",
+          "strategy_name": "rsi_bollinger_range",
+          "params": {
+            "window": 20,
+            "std_multiplier": 1.8,
+            "adx_max_threshold": 28.0
+          },
+          "family": "RANGE"
+        },
+        {
+          "candidate_id": "momentum_macd",
+          "strategy_name": "macd_momentum",
+          "params": {
+            "fast_period": 10,
+            "slow_period": 24,
+            "roc_threshold": 0.2
+          },
+          "family": "MOMENTUM"
+        },
+        {
+          "candidate_id": "breakout_atr_vol",
+          "strategy_name": "atr_volume_breakout",
+          "params": {
+            "lookback_period": 16,
+            "min_candle_atr": 1.0,
+            "min_volume_ratio": 1.0
+          },
+          "family": "BREAKOUT"
+        },
+        {
+          "candidate_id": "pullback_ema_rsi",
+          "strategy_name": "ema_rsi_pullback",
+          "params": {
+            "fast_period": 12,
+            "slow_period": 36,
+            "rsi_period": 3,
+            "adx_min_threshold": 15.0
+          },
+          "family": "PULLBACK"
+        },
+        {
+          "candidate_id": "gap_fade",
+          "strategy_name": "gap_fade",
+          "params": {
+            "atr_period": 14,
+            "min_gap_atr": 0.4,
+            "max_gap_atr": 3.0
+          },
+          "family": "GAP"
+        },
+        {
+          "candidate_id": "scalp_vwap_ema",
+          "strategy_name": "vwap_ema_scalper",
+          "params": {
+            "vwap_period": 16,
+            "fast_period": 5,
+            "slow_period": 13,
+            "min_atr_pct": 0.0003
+          },
+          "family": "SCALPING"
+        }
+      ],
+      "policy_by_regime": {
+        "BEAR_TREND": {
+          "regime": "BEAR_TREND",
+          "selected_candidate_id": "breakout_atr_vol",
+          "strategy_name": "atr_volume_breakout",
+          "strategy_params": {
+            "lookback_period": 16,
+            "min_candle_atr": 1.0,
+            "min_volume_ratio": 1.0
+          },
+          "family": "BREAKOUT",
+          "score": 1.9144695432554417,
+          "train_trades": 1,
+          "train_return_pct": 1.0300037763560477,
+          "train_profit_factor": 0.0,
+          "train_max_drawdown_pct": -0.2310684662012119,
+          "reason": "SELECTED_IN_SAMPLE"
+        },
+        "BULL_TREND": {
+          "regime": "BULL_TREND",
+          "selected_candidate_id": "trend_ema",
+          "strategy_name": "ema_trend",
+          "strategy_params": {
+            "fast_period": 12,
+            "slow_period": 36,
+            "adx_threshold": 18.0
+          },
+          "family": "TREND",
+          "score": 1.2056223667398882,
+          "train_trades": 1,
+          "train_return_pct": 0.2592551093625328,
+          "train_profit_factor": 0.0,
+          "train_max_drawdown_pct": -0.10726548524528923,
+          "reason": "SELECTED_IN_SAMPLE"
+        },
+        "SIDEWAYS_RANGE": {
+          "regime": "SIDEWAYS_RANGE",
+          "selected_candidate_id": "scalp_vwap_ema",
+          "strategy_name": "vwap_ema_scalper",
+          "strategy_params": {
+            "vwap_period": 16,
+            "fast_period": 5,
+            "slow_period": 13,
+            "min_atr_pct": 0.0003
+          },
+          "family": "SCALPING",
+          "score": 1.2049211123980876,
+          "train_trades": 2,
+          "train_return_pct": 0.21193013933107352,
+          "train_profit_factor": 0.0,
+          "train_max_drawdown_pct": -0.014018053865971769,
+          "reason": "SELECTED_IN_SAMPLE"
+        }
+      },
+      "metadata": {
+        "train_bars": 144,
+        "train_start": "2025-01-06 00:00:00+00:00",
+        "train_end": "2025-01-11 23:00:00+00:00",
+        "objective": "COMPOSITE",
+        "min_trades_per_regime": 1,
+        "min_score_to_trade": -50.0
+      }
+    },
+    "policy_summary": [
+      {
+        "regime": "BEAR_TREND",
+        "selected_candidate_id": "breakout_atr_vol",
+        "strategy_name": "atr_volume_breakout",
+        "score": 1.9145,
+        "reason": "SELECTED_IN_SAMPLE",
+        "candidate_scores": {
+          "trend_ema": 0.0,
+          "range_rsi_bb": 0.0,
+          "momentum_macd": 1.2239,
+          "breakout_atr_vol": 1.9145,
+          "pullback_ema_rsi": -0.1624,
+          "gap_fade": 0.0,
+          "scalp_vwap_ema": 1.7585
+        }
+      },
+      {
+        "regime": "BULL_TREND",
+        "selected_candidate_id": "trend_ema",
+        "strategy_name": "ema_trend",
+        "score": 1.2056,
+        "reason": "SELECTED_IN_SAMPLE",
+        "candidate_scores": {
+          "trend_ema": 1.2056,
+          "range_rsi_bb": 0.0,
+          "momentum_macd": 0.8749,
+          "breakout_atr_vol": 1.0891,
+          "pullback_ema_rsi": 1.0588,
+          "gap_fade": 0.0,
+          "scalp_vwap_ema": -0.2532
+        }
+      },
+      {
+        "regime": "SIDEWAYS_RANGE",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": 1.2049,
+        "reason": "SELECTED_IN_SAMPLE",
+        "candidate_scores": {
+          "trend_ema": 0.2042,
+          "range_rsi_bb": 0.0,
+          "momentum_macd": -0.0211,
+          "breakout_atr_vol": 1.0706,
+          "pullback_ema_rsi": -0.2757,
+          "gap_fade": 0.0,
+          "scalp_vwap_ema": 1.2049
+        }
+      }
+    ],
+    "candidate_ids": [
+      "trend_ema",
+      "range_rsi_bb",
+      "momentum_macd",
+      "breakout_atr_vol",
+      "pullback_ema_rsi",
+      "gap_fade",
+      "scalp_vwap_ema"
+    ],
+    "oos_metrics": {
+      "initial_balance": 10000.0,
+      "final_equity": 9960.641744775492,
+      "total_return_pct": -0.3935825522450753,
+      "max_drawdown_pct": -0.39358255224509753,
+      "sharpe_annual": -53.39169114660427,
+      "total_trades": 7,
+      "wins": 0,
+      "losses": 7,
+      "win_rate_pct": 0.0,
+      "profit_factor": 0.0,
+      "expectancy_cash_per_trade": -5.622607889215193,
+      "final_balance": 9960.641744775492,
+      "total_deposits": 0.0,
+      "total_withdrawals": 0.0,
+      "net_external_cash_flow": 0.0,
+      "net_trading_profit": -39.35825522450796,
+      "accounting_reconciled": true,
+      "twr_total_return_pct": -0.39358255224509753,
+      "cagr_pct": -62.98270681818412,
+      "bars_per_year": 24192,
+      "risk_free_rate_annual": 0.0,
+      "volatility_annual": 0.01860950987773361,
+      "downside_deviation_annual": 0.018363513934523346,
+      "sharpe_is_valid": true,
+      "sortino_annual": -54.10692132912985,
+      "calmar_ratio": -160.0241333334375,
+      "return_skewness": -1.7629112351580098,
+      "return_kurtosis": 6.401048519780465,
+      "return_excess_kurtosis": 6.401048519780465,
+      "tail_ratio": 0.311467418953221,
+      "max_drawdown_depth_pct": 0.39358255224509753,
+      "max_drawdown_amount": 39.35825522450796,
+      "avg_drawdown_pct": -0.10897006434642659,
+      "avg_episode_drawdown_pct": -0.39358255224509753,
+      "max_drawdown_duration_bars": 54,
+      "max_drawdown_duration_time": "2 days 06:00:00",
+      "ulcer_index": 0.16930708540177902,
+      "recovery_factor": -1.0,
+      "drawdown_episodes_count": 1,
+      "breakevens": 0,
+      "loss_rate_pct": 100.0,
+      "breakeven_rate_pct": 0.0,
+      "gross_profit_factor": 0.0,
+      "avg_win": 0.0,
+      "avg_loss": -5.622607889215193,
+      "payoff_ratio": 0.0,
+      "largest_win": -3.020247314430227,
+      "largest_loss": -8.916398294376492,
+      "max_consecutive_wins": 0,
+      "max_consecutive_losses": 7,
+      "total_gross_pnl": -24.49180715564853,
+      "total_net_pnl": -39.35825522450635,
+      "total_fees": 14.866448068857824,
+      "total_slippage_cost": 5.946578485733426,
+      "cost_drag": 14.86644806885782,
+      "cost_drag_pct": 60.69967795507969,
+      "valid_r_trades": 7,
+      "r_coverage_pct": 100.0,
+      "average_r": -0.6306055695269785,
+      "expectancy_r": -0.6306055695269785,
+      "r_win_avg": 0.0,
+      "r_loss_avg": -0.6306055695269785,
+      "sqn": -7.9912728341384,
+      "empirical_r_multiple": -1.0,
+      "sqn_cash_proxy": -8.002820801250243,
+      "long_trades": 5,
+      "short_trades": 2,
+      "long_win_rate_pct": 0.0,
+      "short_win_rate_pct": 0.0,
+      "long_net_pnl": -25.045200717119968,
+      "short_net_pnl": -14.313054507386385,
+      "avg_holding_bars": 4.142857142857143,
+      "avg_winner_holding_bars": null,
+      "avg_loser_holding_bars": 4.142857142857143,
+      "benchmark_total_return_pct": null,
+      "benchmark_cagr_pct": null,
+      "benchmark_max_drawdown_pct": null,
+      "benchmark_sharpe_annual": null,
+      "benchmark_volatility_annual": null,
+      "active_return_pct": null,
+      "beta": null,
+      "alpha_annual_pct": null,
+      "tracking_error_annual": null,
+      "information_ratio": null,
+      "up_capture_pct": null,
+      "down_capture_pct": null,
+      "evaluation_bars": 96,
+      "evaluation_return_observations": 96,
+      "anchor_equity": 10000.0
+    },
+    "equity_series": [
+      {
+        "time": 1736640000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736643600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736647200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736650800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736654400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736658000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736661600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736665200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736668800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736672400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736676000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736679600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736683200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736686800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736690400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736694000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736697600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736701200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736704800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736708400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736712000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736715600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736719200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736722800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736726400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736730000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736733600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736737200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736740800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736744400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736748000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736751600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736755200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736758800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736762400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736766000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736769600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736773200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736776800,
+        "value": 10000.0
+      },
+      {
+        "time": 1736780400,
+        "value": 10000.0
+      },
+      {
+        "time": 1736784000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736787600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736791200,
+        "value": 9998.2093
+      },
+      {
+        "time": 1736794800,
+        "value": 9996.0877
+      },
+      {
+        "time": 1736798400,
+        "value": 9994.6033
+      },
+      {
+        "time": 1736802000,
+        "value": 9995.776
+      },
+      {
+        "time": 1736805600,
+        "value": 9998.4466
+      },
+      {
+        "time": 1736809200,
+        "value": 9998.9568
+      },
+      {
+        "time": 1736812800,
+        "value": 9997.3512
+      },
+      {
+        "time": 1736816400,
+        "value": 9996.2762
+      },
+      {
+        "time": 1736820000,
+        "value": 9993.606
+      },
+      {
+        "time": 1736823600,
+        "value": 9991.9948
+      },
+      {
+        "time": 1736827200,
+        "value": 9990.5088
+      },
+      {
+        "time": 1736830800,
+        "value": 9990.5088
+      },
+      {
+        "time": 1736834400,
+        "value": 9990.5088
+      },
+      {
+        "time": 1736838000,
+        "value": 9990.5088
+      },
+      {
+        "time": 1736841600,
+        "value": 9989.7914
+      },
+      {
+        "time": 1736845200,
+        "value": 9991.9578
+      },
+      {
+        "time": 1736848800,
+        "value": 9991.787
+      },
+      {
+        "time": 1736852400,
+        "value": 9991.7121
+      },
+      {
+        "time": 1736856000,
+        "value": 9990.0414
+      },
+      {
+        "time": 1736859600,
+        "value": 9988.9763
+      },
+      {
+        "time": 1736863200,
+        "value": 9987.4885
+      },
+      {
+        "time": 1736866800,
+        "value": 9987.4885
+      },
+      {
+        "time": 1736870400,
+        "value": 9986.214
+      },
+      {
+        "time": 1736874000,
+        "value": 9986.1922
+      },
+      {
+        "time": 1736877600,
+        "value": 9984.4323
+      },
+      {
+        "time": 1736881200,
+        "value": 9978.5721
+      },
+      {
+        "time": 1736884800,
+        "value": 9978.5721
+      },
+      {
+        "time": 1736888400,
+        "value": 9976.9516
+      },
+      {
+        "time": 1736892000,
+        "value": 9975.3064
+      },
+      {
+        "time": 1736895600,
+        "value": 9973.6914
+      },
+      {
+        "time": 1736899200,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736902800,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736906400,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736910000,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736913600,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736917200,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736920800,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736924400,
+        "value": 9972.2042
+      },
+      {
+        "time": 1736928000,
+        "value": 9972.6163
+      },
+      {
+        "time": 1736931600,
+        "value": 9974.3324
+      },
+      {
+        "time": 1736935200,
+        "value": 9970.7922
+      },
+      {
+        "time": 1736938800,
+        "value": 9968.1521
+      },
+      {
+        "time": 1736942400,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736946000,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736949600,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736953200,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736956800,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736960400,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736964000,
+        "value": 9966.6666
+      },
+      {
+        "time": 1736967600,
+        "value": 9967.8728
+      },
+      {
+        "time": 1736971200,
+        "value": 9968.4158
+      },
+      {
+        "time": 1736974800,
+        "value": 9967.6189
+      },
+      {
+        "time": 1736978400,
+        "value": 9965.7311
+      },
+      {
+        "time": 1736982000,
+        "value": 9960.6417
+      }
+    ],
+    "drawdown_series": [
+      {
+        "time": 1736640000,
+        "value": -0.0
+      },
+      {
+        "time": 1736643600,
+        "value": -0.0
+      },
+      {
+        "time": 1736647200,
+        "value": -0.0
+      },
+      {
+        "time": 1736650800,
+        "value": -0.0
+      },
+      {
+        "time": 1736654400,
+        "value": -0.0
+      },
+      {
+        "time": 1736658000,
+        "value": -0.0
+      },
+      {
+        "time": 1736661600,
+        "value": -0.0
+      },
+      {
+        "time": 1736665200,
+        "value": -0.0
+      },
+      {
+        "time": 1736668800,
+        "value": -0.0
+      },
+      {
+        "time": 1736672400,
+        "value": -0.0
+      },
+      {
+        "time": 1736676000,
+        "value": -0.0
+      },
+      {
+        "time": 1736679600,
+        "value": -0.0
+      },
+      {
+        "time": 1736683200,
+        "value": -0.0
+      },
+      {
+        "time": 1736686800,
+        "value": -0.0
+      },
+      {
+        "time": 1736690400,
+        "value": -0.0
+      },
+      {
+        "time": 1736694000,
+        "value": -0.0
+      },
+      {
+        "time": 1736697600,
+        "value": -0.0
+      },
+      {
+        "time": 1736701200,
+        "value": -0.0
+      },
+      {
+        "time": 1736704800,
+        "value": -0.0
+      },
+      {
+        "time": 1736708400,
+        "value": -0.0
+      },
+      {
+        "time": 1736712000,
+        "value": -0.0
+      },
+      {
+        "time": 1736715600,
+        "value": -0.0
+      },
+      {
+        "time": 1736719200,
+        "value": -0.0
+      },
+      {
+        "time": 1736722800,
+        "value": -0.0
+      },
+      {
+        "time": 1736726400,
+        "value": -0.0
+      },
+      {
+        "time": 1736730000,
+        "value": -0.0
+      },
+      {
+        "time": 1736733600,
+        "value": -0.0
+      },
+      {
+        "time": 1736737200,
+        "value": -0.0
+      },
+      {
+        "time": 1736740800,
+        "value": -0.0
+      },
+      {
+        "time": 1736744400,
+        "value": -0.0
+      },
+      {
+        "time": 1736748000,
+        "value": -0.0
+      },
+      {
+        "time": 1736751600,
+        "value": -0.0
+      },
+      {
+        "time": 1736755200,
+        "value": -0.0
+      },
+      {
+        "time": 1736758800,
+        "value": -0.0
+      },
+      {
+        "time": 1736762400,
+        "value": -0.0
+      },
+      {
+        "time": 1736766000,
+        "value": -0.0
+      },
+      {
+        "time": 1736769600,
+        "value": -0.0
+      },
+      {
+        "time": 1736773200,
+        "value": -0.0
+      },
+      {
+        "time": 1736776800,
+        "value": -0.0
+      },
+      {
+        "time": 1736780400,
+        "value": -0.0
+      },
+      {
+        "time": 1736784000,
+        "value": -0.0
+      },
+      {
+        "time": 1736787600,
+        "value": -0.0
+      },
+      {
+        "time": 1736791200,
+        "value": -0.0179
+      },
+      {
+        "time": 1736794800,
+        "value": -0.0391
+      },
+      {
+        "time": 1736798400,
+        "value": -0.054
+      },
+      {
+        "time": 1736802000,
+        "value": -0.0422
+      },
+      {
+        "time": 1736805600,
+        "value": -0.0155
+      },
+      {
+        "time": 1736809200,
+        "value": -0.0104
+      },
+      {
+        "time": 1736812800,
+        "value": -0.0265
+      },
+      {
+        "time": 1736816400,
+        "value": -0.0372
+      },
+      {
+        "time": 1736820000,
+        "value": -0.0639
+      },
+      {
+        "time": 1736823600,
+        "value": -0.0801
+      },
+      {
+        "time": 1736827200,
+        "value": -0.0949
+      },
+      {
+        "time": 1736830800,
+        "value": -0.0949
+      },
+      {
+        "time": 1736834400,
+        "value": -0.0949
+      },
+      {
+        "time": 1736838000,
+        "value": -0.0949
+      },
+      {
+        "time": 1736841600,
+        "value": -0.1021
+      },
+      {
+        "time": 1736845200,
+        "value": -0.0804
+      },
+      {
+        "time": 1736848800,
+        "value": -0.0821
+      },
+      {
+        "time": 1736852400,
+        "value": -0.0829
+      },
+      {
+        "time": 1736856000,
+        "value": -0.0996
+      },
+      {
+        "time": 1736859600,
+        "value": -0.1102
+      },
+      {
+        "time": 1736863200,
+        "value": -0.1251
+      },
+      {
+        "time": 1736866800,
+        "value": -0.1251
+      },
+      {
+        "time": 1736870400,
+        "value": -0.1379
+      },
+      {
+        "time": 1736874000,
+        "value": -0.1381
+      },
+      {
+        "time": 1736877600,
+        "value": -0.1557
+      },
+      {
+        "time": 1736881200,
+        "value": -0.2143
+      },
+      {
+        "time": 1736884800,
+        "value": -0.2143
+      },
+      {
+        "time": 1736888400,
+        "value": -0.2305
+      },
+      {
+        "time": 1736892000,
+        "value": -0.2469
+      },
+      {
+        "time": 1736895600,
+        "value": -0.2631
+      },
+      {
+        "time": 1736899200,
+        "value": -0.278
+      },
+      {
+        "time": 1736902800,
+        "value": -0.278
+      },
+      {
+        "time": 1736906400,
+        "value": -0.278
+      },
+      {
+        "time": 1736910000,
+        "value": -0.278
+      },
+      {
+        "time": 1736913600,
+        "value": -0.278
+      },
+      {
+        "time": 1736917200,
+        "value": -0.278
+      },
+      {
+        "time": 1736920800,
+        "value": -0.278
+      },
+      {
+        "time": 1736924400,
+        "value": -0.278
+      },
+      {
+        "time": 1736928000,
+        "value": -0.2738
+      },
+      {
+        "time": 1736931600,
+        "value": -0.2567
+      },
+      {
+        "time": 1736935200,
+        "value": -0.2921
+      },
+      {
+        "time": 1736938800,
+        "value": -0.3185
+      },
+      {
+        "time": 1736942400,
+        "value": -0.3333
+      },
+      {
+        "time": 1736946000,
+        "value": -0.3333
+      },
+      {
+        "time": 1736949600,
+        "value": -0.3333
+      },
+      {
+        "time": 1736953200,
+        "value": -0.3333
+      },
+      {
+        "time": 1736956800,
+        "value": -0.3333
+      },
+      {
+        "time": 1736960400,
+        "value": -0.3333
+      },
+      {
+        "time": 1736964000,
+        "value": -0.3333
+      },
+      {
+        "time": 1736967600,
+        "value": -0.3213
+      },
+      {
+        "time": 1736971200,
+        "value": -0.3158
+      },
+      {
+        "time": 1736974800,
+        "value": -0.3238
+      },
+      {
+        "time": 1736978400,
+        "value": -0.3427
+      },
+      {
+        "time": 1736982000,
+        "value": -0.3936
+      }
+    ],
+    "markers": [
+      {
+        "time": 1736791200,
+        "position": "aboveBar",
+        "color": "#EF4444",
+        "shape": "arrowDown",
+        "text": "S #1"
+      },
+      {
+        "time": 1736798400,
+        "position": "belowBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #1 (-5.4)"
+      },
+      {
+        "time": 1736802000,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #2"
+      },
+      {
+        "time": 1736827200,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #2 (-4.1)"
+      },
+      {
+        "time": 1736841600,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #3"
+      },
+      {
+        "time": 1736863200,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #3 (-3.0)"
+      },
+      {
+        "time": 1736870400,
+        "position": "aboveBar",
+        "color": "#EF4444",
+        "shape": "arrowDown",
+        "text": "S #4"
+      },
+      {
+        "time": 1736881200,
+        "position": "belowBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #4 (-8.9)"
+      },
+      {
+        "time": 1736888400,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #5"
+      },
+      {
+        "time": 1736899200,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #5 (-6.4)"
+      },
+      {
+        "time": 1736928000,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #6"
+      },
+      {
+        "time": 1736942400,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #6 (-5.5)"
+      },
+      {
+        "time": 1736967600,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #7"
+      },
+      {
+        "time": 1736982000,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #7 (-6.0)"
+      }
+    ],
+    "trades": [
+      {
+        "trade_no": 1,
+        "side": "SHORT",
+        "entry_time": "2025-01-13T18:00:00+00:00",
+        "exit_time": "2025-01-13T20:00:00+00:00",
+        "entry_price": 2117.329949,
+        "exit_price": 2120.607637,
+        "quantity": 0.01,
+        "net_pnl": -5.3967,
+        "return_pct": -0.2549,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 2,
+        "side": "LONG",
+        "entry_time": "2025-01-13T21:00:00+00:00",
+        "exit_time": "2025-01-14T04:00:00+00:00",
+        "entry_price": 2124.67385,
+        "exit_price": 2122.702974,
+        "quantity": 0.01,
+        "net_pnl": -4.0946,
+        "return_pct": -0.1927,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 3,
+        "side": "LONG",
+        "entry_time": "2025-01-14T08:00:00+00:00",
+        "exit_time": "2025-01-14T14:00:00+00:00",
+        "entry_price": 2126.12394,
+        "exit_price": 2125.229369,
+        "quantity": 0.01,
+        "net_pnl": -3.0202,
+        "return_pct": -0.1421,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 4,
+        "side": "SHORT",
+        "entry_time": "2025-01-14T16:00:00+00:00",
+        "exit_time": "2025-01-14T19:00:00+00:00",
+        "entry_price": 2119.796156,
+        "exit_price": 2126.589361,
+        "quantity": 0.01,
+        "net_pnl": -8.9164,
+        "return_pct": -0.4206,
+        "exit_reason": "STOP_LOSS"
+      },
+      {
+        "trade_no": 5,
+        "side": "LONG",
+        "entry_time": "2025-01-14T21:00:00+00:00",
+        "exit_time": "2025-01-15T00:00:00+00:00",
+        "entry_price": 2128.668048,
+        "exit_price": 2124.42663,
+        "quantity": 0.01,
+        "net_pnl": -6.368,
+        "return_pct": -0.2992,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 6,
+        "side": "LONG",
+        "entry_time": "2025-01-15T08:00:00+00:00",
+        "exit_time": "2025-01-15T12:00:00+00:00",
+        "entry_price": 2125.486012,
+        "exit_price": 2122.072201,
+        "quantity": 0.01,
+        "net_pnl": -5.5376,
+        "return_pct": -0.2605,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 7,
+        "side": "LONG",
+        "entry_time": "2025-01-15T19:00:00+00:00",
+        "exit_time": "2025-01-15T23:00:00+00:00",
+        "entry_price": 2126.545124,
+        "exit_price": 2122.644886,
+        "quantity": 0.01,
+        "net_pnl": -6.0248,
+        "return_pct": -0.2833,
+        "exit_reason": "END_OF_TEST"
+      }
+    ],
+    "decision_log": [
+      {
+        "bar_index": 143,
+        "time": "2025-01-11T23:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 144,
+        "time": "2025-01-12T00:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 145,
+        "time": "2025-01-12T01:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 146,
+        "time": "2025-01-12T02:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 147,
+        "time": "2025-01-12T03:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 148,
+        "time": "2025-01-12T04:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 149,
+        "time": "2025-01-12T05:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 150,
+        "time": "2025-01-12T06:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 151,
+        "time": "2025-01-12T07:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 152,
+        "time": "2025-01-12T08:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 153,
+        "time": "2025-01-12T09:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 154,
+        "time": "2025-01-12T10:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 155,
+        "time": "2025-01-12T11:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 156,
+        "time": "2025-01-12T12:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 157,
+        "time": "2025-01-12T13:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 158,
+        "time": "2025-01-12T14:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 159,
+        "time": "2025-01-12T15:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 160,
+        "time": "2025-01-12T16:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 161,
+        "time": "2025-01-12T17:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 162,
+        "time": "2025-01-12T18:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 163,
+        "time": "2025-01-12T19:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 164,
+        "time": "2025-01-12T20:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 165,
+        "time": "2025-01-12T21:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 166,
+        "time": "2025-01-12T22:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 167,
+        "time": "2025-01-12T23:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 168,
+        "time": "2025-01-13T00:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 169,
+        "time": "2025-01-13T01:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 170,
+        "time": "2025-01-13T02:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 171,
+        "time": "2025-01-13T03:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 172,
+        "time": "2025-01-13T04:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 173,
+        "time": "2025-01-13T05:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 174,
+        "time": "2025-01-13T06:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 175,
+        "time": "2025-01-13T07:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 176,
+        "time": "2025-01-13T08:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 177,
+        "time": "2025-01-13T09:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 178,
+        "time": "2025-01-13T10:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 179,
+        "time": "2025-01-13T11:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 180,
+        "time": "2025-01-13T12:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 181,
+        "time": "2025-01-13T13:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 182,
+        "time": "2025-01-13T14:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 183,
+        "time": "2025-01-13T15:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 184,
+        "time": "2025-01-13T16:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 185,
+        "time": "2025-01-13T17:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_SHORT"
+      },
+      {
+        "bar_index": 186,
+        "time": "2025-01-13T18:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 187,
+        "time": "2025-01-13T19:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "DELEGATE_EXIT_SHORT"
+      },
+      {
+        "bar_index": 188,
+        "time": "2025-01-13T20:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 189,
+        "time": "2025-01-13T21:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 190,
+        "time": "2025-01-13T22:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 191,
+        "time": "2025-01-13T23:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 192,
+        "time": "2025-01-14T00:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 193,
+        "time": "2025-01-14T01:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 194,
+        "time": "2025-01-14T02:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 195,
+        "time": "2025-01-14T03:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_OWNER_EXIT_EXIT_LONG"
+      },
+      {
+        "bar_index": 196,
+        "time": "2025-01-14T04:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 197,
+        "time": "2025-01-14T05:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 198,
+        "time": "2025-01-14T06:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 199,
+        "time": "2025-01-14T07:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 200,
+        "time": "2025-01-14T08:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 201,
+        "time": "2025-01-14T09:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 202,
+        "time": "2025-01-14T10:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 203,
+        "time": "2025-01-14T11:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 204,
+        "time": "2025-01-14T12:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 205,
+        "time": "2025-01-14T13:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_OWNER_EXIT_EXIT_LONG"
+      },
+      {
+        "bar_index": 206,
+        "time": "2025-01-14T14:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "trend_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 207,
+        "time": "2025-01-14T15:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_SHORT"
+      },
+      {
+        "bar_index": 208,
+        "time": "2025-01-14T16:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 209,
+        "time": "2025-01-14T17:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 210,
+        "time": "2025-01-14T18:00:00+00:00",
+        "stable_regime": "BEAR_TREND",
+        "target_candidate_id": "breakout_atr_vol",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 211,
+        "time": "2025-01-14T19:00:00+00:00",
+        "stable_regime": "BEAR_TREND",
+        "target_candidate_id": "breakout_atr_vol",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 212,
+        "time": "2025-01-14T20:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 213,
+        "time": "2025-01-14T21:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 214,
+        "time": "2025-01-14T22:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 215,
+        "time": "2025-01-14T23:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "DELEGATE_EXIT_LONG"
+      },
+      {
+        "bar_index": 216,
+        "time": "2025-01-15T00:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 217,
+        "time": "2025-01-15T01:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 218,
+        "time": "2025-01-15T02:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 219,
+        "time": "2025-01-15T03:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 220,
+        "time": "2025-01-15T04:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 221,
+        "time": "2025-01-15T05:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 222,
+        "time": "2025-01-15T06:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 223,
+        "time": "2025-01-15T07:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 224,
+        "time": "2025-01-15T08:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 225,
+        "time": "2025-01-15T09:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 226,
+        "time": "2025-01-15T10:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 227,
+        "time": "2025-01-15T11:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "DELEGATE_EXIT_LONG"
+      },
+      {
+        "bar_index": 228,
+        "time": "2025-01-15T12:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 229,
+        "time": "2025-01-15T13:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 230,
+        "time": "2025-01-15T14:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 231,
+        "time": "2025-01-15T15:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 232,
+        "time": "2025-01-15T16:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 233,
+        "time": "2025-01-15T17:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 234,
+        "time": "2025-01-15T18:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 235,
+        "time": "2025-01-15T19:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 236,
+        "time": "2025-01-15T20:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 237,
+        "time": "2025-01-15T21:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 238,
+        "time": "2025-01-15T22:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      }
+    ]
+  }
+}
