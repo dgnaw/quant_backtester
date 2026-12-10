@@ -1,0 +1,45 @@
+name: XAUUSD M15 Live Signal -> Telegram
+
+on:
+  schedule:
+    # Chạy tự động mỗi 15 phút từ Thứ 2 đến Thứ 6 (UTC)
+    - cron: "*/15 * * * 1-5"
+  workflow_dispatch:
+    inputs:
+      notify_all:
+        description: "Gửi tin nhắn test về Telegram kể cả khi đang WAIT/HOLD (true/false)"
+        required: false
+        default: "true"
+
+jobs:
+  scan-and-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository into quant_backtester package folder
+        uses: actions/checkout@v4
+        with:
+          path: quant_backtester
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pandas numpy flask
+
+      - name: Run XAUUSD M15 Cloud Signal Scanner
+        env:
+          PYTHONPATH: "."
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          CLOUD_SIGNAL_MODE: "POLICY_MAP"
+          CLOUD_SIGNAL_STRATEGY: "ema_rsi_pullback"
+          CLOUD_SL_PCT: "0.0045"
+          CLOUD_TP_PCT: "0.011"
+          NOTIFY_ALL: ${{ github.event.inputs.notify_all || '0' }}
+        run: |
+          python -m quant_backtester.run_cloud_signal
