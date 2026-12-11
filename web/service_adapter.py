@@ -50,6 +50,7 @@ from quant_backtester.validation.warmup_guard import (
     extract_evaluation_window,
 )
 
+from .cloud_signal import format_telegram_signal_message, send_telegram_message
 from .data_sources import DatasetStore
 from .mt5_updater import run_mt5_update_bridge
 from .news_service import XauNewsService
@@ -1210,7 +1211,7 @@ class QuantWebAdapter:
         )
 
         duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        return sanitize_for_json(
+        out_payload = sanitize_for_json(
             {
                 "dataset_id": dataset_id,
                 "mode": mode,
@@ -1244,6 +1245,13 @@ class QuantWebAdapter:
                 "markers": chart_markers,
             }
         )
+
+        # Optional direct Web UI -> Telegram notification (instant alert on exact MT5 data)
+        tg_status: dict[str, Any] = {"sent": False, "error": None}
+        if bool(payload.get("send_telegram", False)):
+            tg_status = self._maybe_notify_telegram_from_web(out_payload)
+        out_payload["telegram"] = tg_status
+        return out_payload
 
     def _weekly_reports_dir(self) -> Path:
         return Path(__file__).resolve().parents[1] / "reports" / "weekly"
@@ -1395,6 +1403,7 @@ class QuantWebAdapter:
                 )
             except Exception:
                 continue
+        items.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
         return sanitize_for_json(items)
 
     def get_saved_policy(self, policy_id: str) -> dict[str, Any]:
@@ -1438,3 +1447,113 @@ class QuantWebAdapter:
 
     def delete_custom_news_event(self, event_id: str) -> bool:
         return self.news.delete_custom_event(event_id)
+
+    # ── Local Web -> Telegram Bridge (gitignored config) ────────────────────
+    def _telegram_cfg_path(self) -> Path:
+        return self.news._dir / "telegram_config.json"
+
+    def _telegram_state_path(self) -> Path:
+        return self.news._dir / "last_telegram_alert.json"
+
+    def _read_telegram_raw(self) -> dict[str, Any]:
+        p = self._telegram_cfg_path()
+        if not p.exists():
+            return {}
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def get_telegram_config(self) -> dict[str, Any]:
+        raw = self._read_telegram_raw()
+        tok = str(raw.get("bot_token") or "").strip()
+        cid = str(raw.get("chat_id") or "").strip()
+        masked = (f"{tok[:6]}...{tok[-4:]}" if len(tok) > 12 else ("***" if tok else ""))
+        return {
+            "configured": bool(tok and cid),
+            "enabled": bool(raw.get("enabled", True)) and bool(tok and cid),
+            "chat_id": cid,
+            "bot_token_masked": masked,
+        }
+
+    def save_telegram_config(self, payload: dict[str, Any]) -> dict[str, Any]:
+        prev = self._read_telegram_raw()
+        tok = str(payload.get("bot_token") or "").strip() or str(prev.get("bot_token") or "").strip()
+        cid = str(payload.get("chat_id") or "").strip() or str(prev.get("chat_id") or "").strip()
+        enabled = bool(payload.get("enabled", True))
+        if not tok or not cid:
+            raise ValueError("Cần nhập cả TELEGRAM_BOT_TOKEN và TELEGRAM_CHAT_ID.")
+        p = self._telegram_cfg_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(
+            json.dumps({"bot_token": tok, "chat_id": cid, "enabled": enabled}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        return self.get_telegram_config()
+
+    def send_telegram_test(self) -> dict[str, Any]:
+        raw = self._read_telegram_raw()
+        tok = str(raw.get("bot_token") or "").strip()
+        cid = str(raw.get("chat_id") or "").strip()
+        if not tok or not cid:
+            raise ValueError("Chưa lưu Bot Token và Chat ID. Hãy nhập và bấm Lưu trước.")
+        send_telegram_message(
+            bot_token=tok,
+            chat_id=cid,
+            text="✅ <b>QuantBacktester Pro Web UI</b> đã kết nối Telegram thành công! Khi có kèo BUY/SELL trên Web, điện thoại sẽ nhận thông báo ngay lập tức.",
+        )
+        return {"ok": True}
+
+    def _maybe_notify_telegram_from_web(self, scan_result: dict[str, Any]) -> dict[str, Any]:
+        raw = self._read_telegram_raw()
+        tok = str(raw.get("bot_token") or "").strip()
+        cid = str(raw.get("chat_id") or "").strip()
+        if not tok or not cid or not bool(raw.get("enabled", True)):
+            return {"sent": False, "error": None}
+
+        sig = scan_result.get("signal") or {}
+        action = str(sig.get("action") or "WAIT").upper()
+        bar_time = str(sig.get("bar_time") or "")
+        open_pos = sig.get("open_position") or None
+        alert_key = f"{bar_time}|{action}"
+        fresh_hold = False
+
+        if action in {"HOLD_LONG", "HOLD_SHORT"} and isinstance(open_pos, dict) and open_pos.get("entry_time") and bar_time:
+            try:
+                bt = pd.Timestamp(bar_time)
+                et = pd.Timestamp(open_pos["entry_time"])
+                age_min = (bt - et).total_seconds() / 60.0
+                if 0.0 <= age_min <= 20.0:
+                    fresh_hold = True
+                    alert_key = f"{open_pos['entry_time']}|{action}"
+            except Exception:
+                pass
+
+        if not (action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"} or fresh_hold):
+            return {"sent": False, "error": None}
+
+        st_path = self._telegram_state_path()
+        prev_key = ""
+        if st_path.exists():
+            try:
+                prev_key = str(json.loads(st_path.read_text(encoding="utf-8")).get("last_alert_key") or "")
+            except Exception:
+                pass
+        if prev_key == alert_key:
+            return {"sent": False, "error": None}
+
+        try:
+            msg = format_telegram_signal_message(
+                scan_result,
+                source_label=f"Web MT5 · {scan_result.get('dataset_id', 'XAUUSD')}",
+            )
+            send_telegram_message(bot_token=tok, chat_id=cid, text=msg)
+            st_path.parent.mkdir(parents=True, exist_ok=True)
+            st_path.write_text(
+                json.dumps({"last_alert_key": alert_key, "action": action, "bar_time": bar_time}, indent=2),
+                encoding="utf-8",
+            )
+            return {"sent": True, "error": None}
+        except Exception as exc:
+            return {"sent": False, "error": str(exc)}

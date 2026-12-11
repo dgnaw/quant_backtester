@@ -112,6 +112,7 @@ const liveStore = {
     tp: "1.1",
     refreshMt5: true,
     soundAlert: true,
+    sendTelegram: true,
     enableNewsGuard: true,
     newsBeforeMin: "30",
     newsAfterMin: "20",
@@ -119,6 +120,7 @@ const liveStore = {
   },
   vaultPolicies: [],
   newsBrief: null,
+  telegramStatus: null,
   runtime: {
     autoTimer: null,
     activeController: null,
@@ -206,6 +208,7 @@ async function runLiveScan() {
       dataset_id: ctx.state.datasetId,
       mode: cfg.mode,
       refresh_mt5: !!cfg.refreshMt5,
+      send_telegram: !!cfg.sendTelegram,
       enable_news_guard: !!cfg.enableNewsGuard,
       news_before_min: parseInt(cfg.newsBeforeMin, 10) || 30,
       news_after_min: parseInt(cfg.newsAfterMin, 10) || 20,
@@ -253,6 +256,13 @@ async function runLiveScan() {
     if (liveStore.activeView || isActionable) {
       const prefix = liveStore.activeView ? "Quét xong: " : "[Live Signal] ";
       ctx.toast(`${prefix}${sigObj.action_label || act}`, act === "BUY" || act === "SELL" ? "success" : "info");
+    }
+
+    const tgInfo = resp.data?.telegram || null;
+    if (tgInfo && tgInfo.sent) {
+      ctx.toast("Đã gửi cảnh báo Telegram về điện thoại!", "success");
+    } else if (tgInfo && tgInfo.error && liveStore.activeView) {
+      ctx.toast(`Lỗi gửi Telegram: ${tgInfo.error}`, "error");
     }
   } catch (err) {
     if (!isAbortError(err) && liveStore.activeView) {
@@ -430,6 +440,40 @@ export function mountLiveSignal(root, ctx) {
           </button>
         </div>
 
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+          <label class="checkbox-row" style="margin:0;">
+            <input id="ls-send-telegram" type="checkbox" ${cfg.sendTelegram ? "checked" : ""} />
+            <span>Bắn thông báo về Telegram ngay khi có kèo</span>
+          </label>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <span id="ls-tg-status" class="badge badge-warn" style="font-size:10px;">CHƯA CÀI</span>
+            <button type="button" id="ls-tg-setup-btn" class="btn btn-secondary btn-sm" title="Cấu hình Bot Token &amp; Chat ID nội bộ">
+              <i data-lucide="send"></i>
+              <span>Cài</span>
+            </button>
+            <button type="button" id="ls-tg-test-btn" class="btn btn-secondary btn-sm" title="Gửi tin nhắn thử tới Telegram">
+              <span>Test</span>
+            </button>
+          </div>
+        </div>
+        <div id="ls-tg-box" style="display:none; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:rgba(15,23,42,0.5); gap:8px;" class="stack">
+          <div style="font-size:12px; color:var(--text-muted);">
+            Lưu cục bộ trên máy này (không push lên GitHub). Khi web quét ra kèo MT5 sẽ bắn về Telegram sau ~1 giây.
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="ls-tg-token">Telegram Bot Token</label>
+            <input id="ls-tg-token" type="password" class="input-text" placeholder="123456:ABC-DEF... (để trống nếu giữ nguyên)" />
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="ls-tg-chat">Telegram Chat ID</label>
+            <input id="ls-tg-chat" type="text" class="input-text" placeholder="VD: 5912345678" />
+          </div>
+          <button type="button" id="ls-tg-save-btn" class="btn btn-primary btn-sm btn-full">
+            <i data-lucide="save"></i>
+            <span>Lưu cấu hình Telegram</span>
+          </button>
+        </div>
+
         <div class="field">
           <label for="ls-interval">Tự động quét định kỳ (chạy nền khi chuyển tab)</label>
           <select id="ls-interval" class="input-select">
@@ -539,6 +583,14 @@ export function mountLiveSignal(root, ctx) {
   const newsRefreshBtn = root.querySelector("#ls-news-refresh");
   const soundAlertEl = root.querySelector("#ls-sound-alert");
   const testSoundBtn = root.querySelector("#ls-test-sound");
+  const sendTelegramEl = root.querySelector("#ls-send-telegram");
+  const tgStatusEl = root.querySelector("#ls-tg-status");
+  const tgSetupBtn = root.querySelector("#ls-tg-setup-btn");
+  const tgTestBtn = root.querySelector("#ls-tg-test-btn");
+  const tgBoxEl = root.querySelector("#ls-tg-box");
+  const tgTokenEl = root.querySelector("#ls-tg-token");
+  const tgChatEl = root.querySelector("#ls-tg-chat");
+  const tgSaveBtn = root.querySelector("#ls-tg-save-btn");
   const intervalEl = root.querySelector("#ls-interval");
   const autoStatusEl = root.querySelector("#ls-auto-status");
   const scanBtn = root.querySelector("#ls-scan-btn");
@@ -593,7 +645,11 @@ export function mountLiveSignal(root, ctx) {
         modeEl.value = "POLICY_MAP";
       }
       renderVaultOptions();
-      syncModeUI();
+      if (liveStore.telegramStatus) {
+    renderTelegramStatus(liveStore.telegramStatus);
+  }
+  loadTelegramConfig();
+  syncModeUI();
       if (!silent) ctx.toast(`Đã tải ${liveStore.vaultPolicies.length} Policy từ kho lưu trữ.`, "info");
     } catch (err) {
       if (!silent) ctx.toast(err.message, "error");
@@ -973,7 +1029,11 @@ export function mountLiveSignal(root, ctx) {
     analysisPanelEl.innerHTML = "";
     root.querySelector("#ls-ohlc-chart").innerHTML = `<div class="empty-state">Chưa có dữ liệu biểu đồ.</div>`;
     root.querySelector("#ls-recent-wrap").innerHTML = `<div class="empty-state">Chưa có tín hiệu nào được quét.</div>`;
-    syncModeUI();
+    if (liveStore.telegramStatus) {
+    renderTelegramStatus(liveStore.telegramStatus);
+  }
+  loadTelegramConfig();
+  syncModeUI();
     syncButtons();
     renderAutoStatus();
     renderIcons();
@@ -983,14 +1043,22 @@ export function mountLiveSignal(root, ctx) {
   // Persist every input change immediately into liveStore.config
   modeEl.addEventListener("change", () => {
     liveStore.config.mode = modeEl.value;
-    syncModeUI();
+    if (liveStore.telegramStatus) {
+    renderTelegramStatus(liveStore.telegramStatus);
+  }
+  loadTelegramConfig();
+  syncModeUI();
   });
   vaultSelectEl.addEventListener("change", () => {
     liveStore.config.policySource = vaultSelectEl.value;
     if (vaultSelectEl.value.startsWith("POL-")) {
       ctx.state.selectedPolicyId = vaultSelectEl.value;
     }
-    syncModeUI();
+    if (liveStore.telegramStatus) {
+    renderTelegramStatus(liveStore.telegramStatus);
+  }
+  loadTelegramConfig();
+  syncModeUI();
   });
   vaultRefreshBtn.addEventListener("click", () => loadVaultPolicies(false));
   vaultDeleteBtn.addEventListener("click", async () => {
@@ -1035,6 +1103,64 @@ export function mountLiveSignal(root, ctx) {
   soundAlertEl.addEventListener("change", () => {
     liveStore.config.soundAlert = soundAlertEl.checked;
   });
+
+  function renderTelegramStatus(info) {
+    if (!tgStatusEl) return;
+    const configured = !!(info && info.configured);
+    tgStatusEl.className = `badge ${configured ? "badge-pass" : "badge-warn"}`;
+    tgStatusEl.textContent = configured ? "ĐÃ KẾT NỐI" : "CHƯA CÀI";
+    if (info && info.chat_id && tgChatEl && !tgChatEl.value) {
+      tgChatEl.value = info.chat_id;
+    }
+  }
+
+  async function loadTelegramConfig() {
+    try {
+      const resp = await apiGet("/api/telegram/config");
+      liveStore.telegramStatus = resp.config || resp.data || null;
+      renderTelegramStatus(liveStore.telegramStatus);
+    } catch {
+      // ignore on first load
+    }
+  }
+
+  sendTelegramEl.addEventListener("change", () => {
+    liveStore.config.sendTelegram = sendTelegramEl.checked;
+  });
+  tgSetupBtn.addEventListener("click", () => {
+    tgBoxEl.style.display = tgBoxEl.style.display === "none" ? "flex" : "none";
+  });
+  tgSaveBtn.addEventListener("click", async () => {
+    const token = (tgTokenEl.value || "").trim();
+    const chatId = (tgChatEl.value || "").trim();
+    if (!chatId) {
+      ctx.toast("Vui lòng nhập Telegram Chat ID.", "error");
+      return;
+    }
+    try {
+      const resp = await apiPost("/api/telegram/config", {
+        bot_token: token,
+        chat_id: chatId,
+        enabled: !!sendTelegramEl.checked,
+      });
+      liveStore.telegramStatus = resp.config || resp.data || null;
+      tgTokenEl.value = "";
+      renderTelegramStatus(liveStore.telegramStatus);
+      tgBoxEl.style.display = "none";
+      ctx.toast("Đã lưu cấu hình Telegram nội bộ.", "success");
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    }
+  });
+  tgTestBtn.addEventListener("click", async () => {
+    try {
+      await apiPost("/api/telegram/test", {});
+      ctx.toast("Đã gửi tin nhắn thử tới Telegram — kiểm tra điện thoại nhé!", "success");
+    } catch (err) {
+      ctx.toast(err.message, "error");
+      tgBoxEl.style.display = "flex";
+    }
+  });
   intervalEl.addEventListener("change", () => {
     getAudioContext();
     setAutoScanInterval(intervalEl.value, true);
@@ -1062,7 +1188,11 @@ export function mountLiveSignal(root, ctx) {
       ctx.state.uploadedPolicyName = f.name;
       liveStore.config.policySource = "__UPLOAD__";
       renderVaultOptions();
-      syncModeUI();
+      if (liveStore.telegramStatus) {
+    renderTelegramStatus(liveStore.telegramStatus);
+  }
+  loadTelegramConfig();
+  syncModeUI();
       ctx.toast(`Đã nạp PolicyMap từ '${f.name}'.`, "success");
     } catch (err) {
       ctx.toast(err.message, "error");
@@ -1081,6 +1211,10 @@ export function mountLiveSignal(root, ctx) {
     renderNewsBrief(liveStore.newsBrief);
   }
   loadNewsBrief(false);
+  if (liveStore.telegramStatus) {
+    renderTelegramStatus(liveStore.telegramStatus);
+  }
+  loadTelegramConfig();
   syncModeUI();
   syncButtons();
   renderAutoStatus();

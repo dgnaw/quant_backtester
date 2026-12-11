@@ -424,3 +424,41 @@ def test_news_guard_custom_event_endpoints_and_live_signal(tmp_path) -> None:
 
     r_del = client.delete(f"/api/news/events/{ev_id}")
     assert r_del.status_code == 200
+
+
+def test_telegram_config_endpoints(tmp_path) -> None:
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    adapter = QuantWebAdapter(
+        history_dir=tmp_path / "hist",
+        policies_dir=tmp_path / "policies",
+        news_dir=tmp_path / "news",
+    )
+    app = create_app(adapter=adapter)
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    r0 = client.get("/api/telegram/config")
+    assert r0.status_code == 200
+    assert r0.get_json()["config"]["configured"] is False
+
+    r1 = client.post(
+        "/api/telegram/config",
+        json={"bot_token": "123456789:ABCDEF123456", "chat_id": "55512345", "enabled": True},
+    )
+    assert r1.status_code == 200
+    d1 = r1.get_json()["config"]
+    assert d1["configured"] is True
+    assert d1["chat_id"] == "55512345"
+    assert d1["bot_token_masked"].startswith("123456")
+
+    # Updating chat_id with empty token preserves existing bot_token
+    r2 = client.post(
+        "/api/telegram/config",
+        json={"bot_token": "", "chat_id": "55599999", "enabled": True},
+    )
+    assert r2.status_code == 200
+    d2 = r2.get_json()["config"]
+    assert d2["configured"] is True
+    assert d2["chat_id"] == "55599999"
+

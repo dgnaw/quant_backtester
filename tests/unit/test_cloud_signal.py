@@ -123,3 +123,87 @@ def test_format_telegram_signal_message_and_dedup_scan(tmp_path: Path) -> None:
     assert out1["telegram_sent"] is True
     assert len(sent_calls) == 1
     assert state_file.exists()
+
+
+def test_cloud_signal_catches_recent_entry_within_35_min_when_wait(tmp_path: Path, monkeypatch) -> None:
+    """When GitHub Actions cron is delayed 15-35 min and position already exited (WAIT),
+    a recent entry signal within 35 min must still trigger Telegram alert once."""
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    fake_scan = {
+        "signal": {
+            "action": "WAIT",
+            "action_label": "CHỜ TÍN HIỆU",
+            "bar_time": "2026-12-11T08:15:00+00:00",
+            "bar_close": 3704.0,
+            "regime": "BULL_TREND",
+            "strategy_name": "rsi_bollinger_range",
+            "explanation": "Đang chờ.",
+            "trade_plan": None,
+            "open_position": None,
+            "analysis": {"indicators": {}, "conclusion": "Đang chờ."},
+        },
+        "recent_signals": [
+            {
+                "time": "2026-12-11T07:45:00+00:00",
+                "signal_type": "SHORT",
+                "price": 3700.075,
+                "regime": "BULL_TREND",
+                "strategy": "rsi_bollinger_range",
+            }
+        ],
+        "news_guard": {"status": "CLEAR", "message": "An toàn tin tức."},
+    }
+
+    monkeypatch.setattr(QuantWebAdapter, "scan_live_signal", lambda self, payload: fake_scan)
+
+    n = 25
+    times = pd.date_range("2026-12-11 02:15", periods=n, freq="15min", tz="UTC")
+    df = pd.DataFrame(
+        {
+            "time": times,
+            "open": [3700.0] * n,
+            "high": [3705.0] * n,
+            "low": [3695.0] * n,
+            "close": [3702.0] * n,
+            "volume": [1000.0] * n,
+        }
+    )
+
+    sent: list[dict] = []
+
+    def _mock_post(url: str, body: dict) -> dict:
+        sent.append(body)
+        return {"ok": True}
+
+    state_file = tmp_path / "catchup_state.json"
+    out = run_cloud_signal_scan(
+        mode="SINGLE_STRATEGY",
+        strategy_name="rsi_bollinger_range",
+        enable_news_guard=False,
+        telegram_bot_token="123:TEST",
+        telegram_chat_id="999999",
+        notify_all=False,
+        state_path=state_file,
+        ohlcv_override=df,
+        telegram_poster=_mock_post,
+    )
+    assert out["telegram_sent"] is True
+    assert len(sent) == 1
+    assert "3700.08" in sent[0]["text"] or "SHORT" in sent[0]["text"]
+
+    # Second run on same recent signal must be deduplicated
+    out2 = run_cloud_signal_scan(
+        mode="SINGLE_STRATEGY",
+        strategy_name="rsi_bollinger_range",
+        enable_news_guard=False,
+        telegram_bot_token="123:TEST",
+        telegram_chat_id="999999",
+        notify_all=False,
+        state_path=state_file,
+        ohlcv_override=df,
+        telegram_poster=_mock_post,
+    )
+    assert out2["telegram_sent"] is False
+    assert len(sent) == 1
+

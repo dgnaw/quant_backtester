@@ -224,6 +224,27 @@ def create_app(adapter: QuantWebAdapter | None = None) -> Flask:
         except KeyError as exc:
             return _json_error(str(exc), 404, "NotFound")
 
+    @app.get("/api/telegram/config")
+    def api_telegram_get_config() -> Any:
+        return jsonify({"ok": True, "config": svc.get_telegram_config()})
+
+    @app.post("/api/telegram/config")
+    def api_telegram_save_config() -> Any:
+        payload = request.get_json(silent=True) or {}
+        try:
+            cfg = svc.save_telegram_config(payload)
+            return jsonify({"ok": True, "config": cfg})
+        except (ValueError, TypeError) as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+
+    @app.post("/api/telegram/test")
+    def api_telegram_test() -> Any:
+        try:
+            res = svc.send_telegram_test()
+            return jsonify({"ok": True, "data": res})
+        except Exception as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+
     @app.get("/api/history")
     def api_history() -> Any:
         return jsonify({"ok": True, "history": svc.list_history()})

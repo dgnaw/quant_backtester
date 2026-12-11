@@ -351,9 +351,9 @@ def run_cloud_signal_scan(
     alert_key = f"{bar_time}|{action}"
 
     # 3. Deduplicate & send Telegram alert
-    # Also alert when a fresh HOLD_LONG / HOLD_SHORT position just opened (<= 20 min old
-    # relative to latest closed bar) so Limit/Stop fills and slightly delayed GitHub Actions
-    # cron runs never miss a new entry!
+    # Catch-up window (<= 35 min relative to latest closed bar) handles:
+    # (a) Limit/Stop fills that appear directly as HOLD_LONG/HOLD_SHORT
+    # (b) GitHub Actions cron delays of 10-30 minutes during peak UTC hours
     s_path = (
         Path(state_path)
         if state_path is not None
@@ -361,24 +361,47 @@ def run_cloud_signal_scan(
     )
     prev_state = _load_alert_state(s_path)
     fresh_hold_entry = False
+    catchup_signal: dict[str, Any] | None = None
     open_pos = sig.get("open_position") or None
-    if action in {"HOLD_LONG", "HOLD_SHORT"} and isinstance(open_pos, dict) and open_pos.get("entry_time") and bar_time:
+
+    if bar_time:
         try:
             bt = datetime.fromisoformat(bar_time.replace("Z", "+00:00"))
-            et = datetime.fromisoformat(str(open_pos["entry_time"]).replace("Z", "+00:00"))
-            age_min = (bt - et).total_seconds() / 60.0
-            if 0.0 <= age_min <= 20.0:
-                fresh_hold_entry = True
-                alert_key = f"{open_pos['entry_time']}|{action}"
+            if action in {"HOLD_LONG", "HOLD_SHORT"} and isinstance(open_pos, dict) and open_pos.get("entry_time"):
+                et = datetime.fromisoformat(str(open_pos["entry_time"]).replace("Z", "+00:00"))
+                age_min = (bt - et).total_seconds() / 60.0
+                if 0.0 <= age_min <= 35.0:
+                    fresh_hold_entry = True
+                    alert_key = f"{open_pos['entry_time']}|{action}"
+            elif action == "WAIT":
+                # Check if an entry signal fired 1-2 bars ago while cron was delayed
+                for rs in result.get("recent_signals") or []:
+                    st = str(rs.get("signal_type") or "").upper()
+                    if st not in {"BUY", "LONG", "ENTER_LONG", "SELL", "SHORT", "ENTER_SHORT"}:
+                        continue
+                    rt = datetime.fromisoformat(str(rs.get("time") or "").replace("Z", "+00:00"))
+                    age_min = (bt - rt).total_seconds() / 60.0
+                    if 0.0 <= age_min <= 35.0:
+                        catchup_signal = rs
+                        alert_key = f"{rs.get('time')}|{st}"
+                        break
         except Exception:
             pass
 
-    is_actionable = action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"} or fresh_hold_entry
+    is_actionable = action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"} or fresh_hold_entry or (catchup_signal is not None)
     should_notify = bool(notify_all or (is_actionable and prev_state.get("last_alert_key") != alert_key))
 
     telegram_sent = False
     telegram_error: str | None = None
     msg_text = format_telegram_signal_message(result, source_label=data_source)
+    if catchup_signal is not None and action == "WAIT":
+        cs_type = str(catchup_signal.get("signal_type") or "").upper()
+        cs_icon = "🟢" if cs_type in {"BUY", "LONG", "ENTER_LONG"} else "🔴"
+        msg_text = (
+            f"{cs_icon} <b>TÍN HIỆU MỚI (CATCH-UP): {cs_type} @ {float(catchup_signal.get('price', 0)):.2f}</b>\n"
+            f"⏱ Nến phát tín hiệu: <code>{str(catchup_signal.get('time', ''))[:19].replace('T', ' ')} UTC</code>\n\n"
+            + msg_text
+        )
 
     if should_notify and str(telegram_bot_token or "").strip() and str(telegram_chat_id or "").strip():
         try:
