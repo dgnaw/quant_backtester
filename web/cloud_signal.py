@@ -7,6 +7,7 @@ import html
 import json
 from pathlib import Path
 from typing import Any, Callable
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -32,8 +33,12 @@ def _http_post_json(url: str, payload: dict[str, Any], timeout: float = 10.0) ->
         method="POST",
         headers={"Content-Type": "application/json", "User-Agent": "QuantBacktester/1.0"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
 
 
 def parse_twelvedata_response(payload: dict[str, Any]) -> pd.DataFrame:
@@ -346,13 +351,29 @@ def run_cloud_signal_scan(
     alert_key = f"{bar_time}|{action}"
 
     # 3. Deduplicate & send Telegram alert
+    # Also alert when a fresh HOLD_LONG / HOLD_SHORT position just opened (<= 20 min old
+    # relative to latest closed bar) so Limit/Stop fills and slightly delayed GitHub Actions
+    # cron runs never miss a new entry!
     s_path = (
         Path(state_path)
         if state_path is not None
         else Path(__file__).resolve().parents[1] / "reports" / "news" / "last_telegram_alert.json"
     )
     prev_state = _load_alert_state(s_path)
-    is_actionable = action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"}
+    fresh_hold_entry = False
+    open_pos = sig.get("open_position") or None
+    if action in {"HOLD_LONG", "HOLD_SHORT"} and isinstance(open_pos, dict) and open_pos.get("entry_time") and bar_time:
+        try:
+            bt = datetime.fromisoformat(bar_time.replace("Z", "+00:00"))
+            et = datetime.fromisoformat(str(open_pos["entry_time"]).replace("Z", "+00:00"))
+            age_min = (bt - et).total_seconds() / 60.0
+            if 0.0 <= age_min <= 20.0:
+                fresh_hold_entry = True
+                alert_key = f"{open_pos['entry_time']}|{action}"
+        except Exception:
+            pass
+
+    is_actionable = action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"} or fresh_hold_entry
     should_notify = bool(notify_all or (is_actionable and prev_state.get("last_alert_key") != alert_key))
 
     telegram_sent = False
