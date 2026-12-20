@@ -316,6 +316,19 @@ def _build_engine_config(raw: dict[str, Any] | None) -> EngineConfig:
     cfg = raw or {}
     sl_val = float(cfg["stop_loss_pct"]) if cfg.get("stop_loss_pct") not in (None, "") else 0.05
     tp_val = float(cfg["take_profit_pct"]) if cfg.get("take_profit_pct") not in (None, "") else 0.12
+    use_atr = bool(cfg.get("use_atr_sl_tp", False))
+    atr_period = int(cfg["atr_period"]) if cfg.get("atr_period") not in (None, "") else 14
+    atr_sl_mult = float(cfg["atr_sl_multiplier"]) if cfg.get("atr_sl_multiplier") not in (None, "") else 1.5
+    atr_tp_mult = float(cfg["atr_tp_multiplier"]) if cfg.get("atr_tp_multiplier") not in (None, "") else 3.0
+    min_sl = float(cfg["min_sl_pct"]) if cfg.get("min_sl_pct") not in (None, "") else 0.0025
+    max_sl = float(cfg["max_sl_pct"]) if cfg.get("max_sl_pct") not in (None, "") else 0.012
+    raw_mhb = cfg.get("max_holding_bars")
+    if raw_mhb in (None, ""):
+        max_holding_bars: int | None = None
+    else:
+        mhb_int = int(raw_mhb)
+        max_holding_bars = mhb_int if mhb_int > 0 else None
+
     return EngineConfig(
         account=AccountConfig(
             initial_balance=float(cfg.get("initial_balance", 10000.0)),
@@ -324,6 +337,13 @@ def _build_engine_config(raw: dict[str, Any] | None) -> EngineConfig:
         risk=RiskConfig(
             stop_loss_pct=max(0.0, sl_val),
             take_profit_pct=max(0.0, tp_val),
+            use_atr_sl_tp=use_atr,
+            atr_period=max(1, atr_period),
+            atr_sl_multiplier=max(0.1, atr_sl_mult),
+            atr_tp_multiplier=max(0.1, atr_tp_mult),
+            min_sl_pct=max(0.0001, min_sl),
+            max_sl_pct=max(min_sl, max_sl),
+            max_holding_bars=max_holding_bars,
         ),
         fee=FeeConfig(
             fee_rate_per_side=max(0.0, float(cfg.get("fee_rate", 0.0005))),
@@ -433,6 +453,7 @@ class QuantWebAdapter:
         history_dir: Path | str | None = None,
         policies_dir: Path | str | None = None,
         news_dir: Path | str | None = None,
+        weekly_dir: Path | str | None = None,
     ) -> None:
         self.datasets = dataset_store or DatasetStore()
         self._service = BacktestService()
@@ -447,6 +468,11 @@ class QuantWebAdapter:
             Path(policies_dir)
             if policies_dir is not None
             else Path(__file__).resolve().parents[1] / "reports" / "policies"
+        )
+        self._weekly_dir: Path = (
+            Path(weekly_dir)
+            if weekly_dir is not None
+            else Path(__file__).resolve().parents[1] / "reports" / "weekly"
         )
         self.news = XauNewsService(news_dir=news_dir)
         self._load_persisted_history()
@@ -513,6 +539,37 @@ class QuantWebAdapter:
         if run_id not in self._history_by_id:
             raise KeyError(f"Không tìm thấy lần chạy '{run_id}'.")
         return self._history_by_id[run_id]
+
+    def delete_history_item(self, run_id: str) -> bool:
+        safe_id = Path(str(run_id)).name
+        if safe_id not in self._history_by_id:
+            j_path = self._history_dir / f"{safe_id}.json"
+            if not j_path.exists():
+                raise KeyError(f"Không tìm thấy lần chạy '{run_id}'.")
+            j_path.unlink(missing_ok=True)
+            return True
+        self._history_by_id.pop(safe_id, None)
+        max_len = self._history.maxlen or 50
+        self._history = deque((item for item in self._history if item.get("run_id") != safe_id), maxlen=max_len)
+        try:
+            (self._history_dir / f"{safe_id}.json").unlink(missing_ok=True)
+        except Exception:
+            pass
+        return True
+
+    def clear_history(self) -> int:
+        count = len(self._history_by_id)
+        self._history.clear()
+        self._history_by_id.clear()
+        file_deleted = 0
+        if self._history_dir.exists():
+            for jf in self._history_dir.glob("RUN-*.json"):
+                try:
+                    jf.unlink(missing_ok=True)
+                    file_deleted += 1
+                except Exception:
+                    pass
+        return max(count, file_deleted)
 
     def list_strategies_metadata(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
@@ -698,12 +755,60 @@ class QuantWebAdapter:
         trainer = RegimeStrategyTrainer(detector_config=det_cfg, trainer_config=trn_cfg)
         policy_map = trainer.fit(train_df, candidates, cfg)
 
+        enable_meta_labeling = bool(payload.get("enable_meta_labeling", False))
+        raw_meta_prob = payload.get("meta_min_prob", 0.50)
+        meta_min_prob = float(raw_meta_prob) if raw_meta_prob not in (None, "") else 0.50
+        meta_min_prob = min(0.85, max(0.30, meta_min_prob))
+
         meta_strat = RegimeAdaptiveStrategy(
             policy_map=policy_map,
             transition_policy=transition_policy,
             record_decision_log=True,
         )
-        oos_res = BacktestEngine(cfg).run(df, meta_strat, trade_start=split_idx)
+        run_strategy: Any = meta_strat
+        meta_labeling_info: dict[str, Any] = {"enabled": False}
+
+        if enable_meta_labeling:
+            from ..ml.meta_labeling import (
+                MetaFilteredStrategy,
+                MetaLabelConfig,
+                train_meta_label_model,
+            )
+
+            train_primary = RegimeAdaptiveStrategy(
+                policy_map=policy_map,
+                transition_policy=transition_policy,
+                record_decision_log=False,
+            )
+            meta_cfg = MetaLabelConfig(
+                min_prob=meta_min_prob,
+                l2_reg=2.0,
+                min_samples=15,
+                sl_pct=cfg.risk.stop_loss_pct,
+                tp_pct=cfg.risk.take_profit_pct,
+                use_atr_barriers=cfg.risk.use_atr_sl_tp,
+                atr_period=cfg.risk.atr_period,
+                atr_sl_mult=cfg.risk.atr_sl_multiplier,
+                atr_tp_mult=cfg.risk.atr_tp_multiplier,
+                min_sl_pct=cfg.risk.min_sl_pct,
+                max_sl_pct=cfg.risk.max_sl_pct,
+                max_holding_bars=cfg.risk.max_holding_bars or 24,
+            )
+            ml_model, diag = train_meta_label_model(train_df, train_primary, config=meta_cfg)
+            policy_map.metadata["meta_model"] = ml_model.to_dict()
+            policy_map.metadata["meta_min_prob"] = meta_min_prob
+            wrapped_strat = MetaFilteredStrategy(meta_strat, model=ml_model, min_prob=meta_min_prob)
+            run_strategy = wrapped_strat
+
+        oos_res = BacktestEngine(cfg).run(df, run_strategy, trade_start=split_idx)
+
+        if enable_meta_labeling:
+            meta_labeling_info = {
+                "enabled": True,
+                "min_prob": meta_min_prob,
+                "diagnostics": diag,
+                "blocked_oos_signals": len(wrapped_strat.last_filtered_events),
+            }
 
         rdf = CausalRegimeDetector(det_cfg).detect_frame(df)
         regime_series = [
@@ -760,6 +865,7 @@ class QuantWebAdapter:
             "policy_map": policy_map.to_dict(),
             "policy_summary": score_rows,
             "candidate_ids": [c.candidate_id for c in candidates],
+            "meta_labeling": meta_labeling_info,
             "oos_metrics": metrics,
             "candles": _serialize_ohlcv(df),
             "regime_series": regime_series,
@@ -919,6 +1025,9 @@ class QuantWebAdapter:
         meta_strat: RegimeAdaptiveStrategy | None = None
         policy_map: RegimePolicyMap | None = None
         strategy_label = ""
+        meta_ml_wrapped: Any = None
+        meta_ml_model: Any = None
+        meta_ml_min_prob: float = 0.50
 
         if mode == "POLICY_MAP":
             pm_raw = payload.get("policy_map")
@@ -940,6 +1049,24 @@ class QuantWebAdapter:
             strat: Any = meta_strat
             det_cfg = policy_map.detector_config
             strategy_label = "RegimeAdaptiveStrategy"
+
+            meta_dict = pm_raw.get("metadata") if isinstance(pm_raw.get("metadata"), dict) else {}
+            mm_dict = meta_dict.get("meta_model")
+            if (
+                isinstance(mm_dict, dict)
+                and bool(mm_dict.get("is_fitted"))
+                and payload.get("enable_meta_labeling", True) is not False
+            ):
+                from ..ml.meta_labeling import MetaFilteredStrategy, MetaLabelModel
+
+                meta_ml_model = MetaLabelModel.from_dict(mm_dict)
+                raw_mp = payload.get("meta_min_prob")
+                meta_ml_min_prob = float(
+                    raw_mp if raw_mp not in (None, "") else meta_dict.get("meta_min_prob", 0.50)
+                )
+                meta_ml_min_prob = min(0.85, max(0.30, meta_ml_min_prob))
+                meta_ml_wrapped = MetaFilteredStrategy(meta_strat, model=meta_ml_model, min_prob=meta_ml_min_prob)
+                strat = meta_ml_wrapped
         elif mode == "SINGLE_STRATEGY":
             strat_name = str(payload.get("strategy_name") or "ema_trend")
             strat_params = dict(payload.get("strategy_params") or {})
@@ -1210,6 +1337,59 @@ class QuantWebAdapter:
             }
         )
 
+        meta_labeling_sig: dict[str, Any] = {"enabled": False}
+        if meta_ml_wrapped is not None and meta_ml_model is not None:
+            from ..ml.meta_labeling import extract_meta_features
+
+            prob = meta_ml_wrapped.last_prob_by_bar.get(last_idx)
+            if prob is None and direction in {"LONG", "SHORT"}:
+                x_last = extract_meta_features(df, [last_idx], [1 if direction == "LONG" else -1])
+                prob = float(meta_ml_model.predict_proba(x_last)[0])
+            blocked_latest = any(
+                ev.get("bar_index") == last_idx for ev in meta_ml_wrapped.last_filtered_events
+            )
+            prob_pct = round(prob * 100.0, 1) if prob is not None else None
+            min_prob_pct = round(meta_ml_min_prob * 100.0, 1)
+            meta_labeling_sig = {
+                "enabled": True,
+                "prob_pct": prob_pct,
+                "min_prob_pct": min_prob_pct,
+                "blocked_latest": blocked_latest,
+            }
+            if blocked_latest:
+                ml_val = (
+                    f"{prob_pct:.1f}% < {min_prob_pct:.0f}% (ĐÃ CHẶN)"
+                    if prob_pct is not None
+                    else f"ĐÃ CHẶN (< {min_prob_pct:.0f}%)"
+                )
+                ml_status = "WARN"
+                ml_detail = (
+                    f"Bộ lọc Meta-Labeling ML đã chặn tín hiệu tại nến đóng gần nhất vì xác suất thắng "
+                    f"({prob_pct:.1f}% < ngưỡng {min_prob_pct:.0f}%)."
+                    if prob_pct is not None
+                    else f"Bộ lọc Meta-Labeling ML đã chặn tín hiệu tại nến đóng gần nhất (ngưỡng ≥ {min_prob_pct:.0f}%)."
+                )
+            elif prob_pct is not None:
+                ml_passed = prob_pct >= min_prob_pct
+                ml_val = f"{prob_pct:.1f}% (ngưỡng ≥ {min_prob_pct:.0f}%)"
+                ml_status = "PASS" if ml_passed else "WARN"
+                ml_detail = (
+                    f"Mô hình Meta-Labeling ML đánh giá độ tin cậy tín hiệu đạt {prob_pct:.1f}% "
+                    f"so với ngưỡng lọc {min_prob_pct:.0f}%."
+                )
+            else:
+                ml_val = f"Đang bật (ngưỡng ≥ {min_prob_pct:.0f}%)"
+                ml_status = "INFO"
+                ml_detail = f"Bộ lọc Meta-Labeling ML đang hoạt động (ngưỡng ≥ {min_prob_pct:.0f}%), chưa có tín hiệu mới tại nến đóng gần nhất."
+            analysis["reasons"].append(
+                {
+                    "title": "Bộ lọc Meta-Labeling ML",
+                    "value": ml_val,
+                    "status": ml_status,
+                    "detail": ml_detail,
+                }
+            )
+
         duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         out_payload = sanitize_for_json(
             {
@@ -1237,6 +1417,7 @@ class QuantWebAdapter:
                     "policy_reason": policy_reason,
                     "trade_plan": trade_plan,
                     "open_position": open_pos_info,
+                    "meta_labeling": meta_labeling_sig,
                     "analysis": analysis,
                 },
                 "recent_signals": list(reversed(emitted_signals[-15:])),
@@ -1254,7 +1435,7 @@ class QuantWebAdapter:
         return out_payload
 
     def _weekly_reports_dir(self) -> Path:
-        return Path(__file__).resolve().parents[1] / "reports" / "weekly"
+        return self._weekly_dir
 
     def generate_weekly_report(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Generate and persist a Weekly Regime Audit Report (.json + .md)."""
@@ -1336,6 +1517,30 @@ class QuantWebAdapter:
         if "markdown" not in data and m_path.exists():
             data["markdown"] = m_path.read_text(encoding="utf-8")
         return sanitize_for_json(data)
+
+    def delete_weekly_report(self, report_id: str) -> bool:
+        safe_id = Path(str(report_id)).name
+        reports_dir = self._weekly_reports_dir()
+        j_path = reports_dir / f"{safe_id}.json"
+        m_path = reports_dir / f"{safe_id}.md"
+        if not j_path.exists() and not m_path.exists():
+            raise KeyError(f"Không tìm thấy báo cáo tuần '{report_id}'.")
+        j_path.unlink(missing_ok=True)
+        m_path.unlink(missing_ok=True)
+        return True
+
+    def clear_weekly_reports(self) -> int:
+        reports_dir = self._weekly_reports_dir()
+        if not reports_dir.exists():
+            return 0
+        stems: set[str] = set()
+        for f in list(reports_dir.glob("*.json")) + list(reports_dir.glob("*.md")):
+            try:
+                stems.add(f.stem)
+                f.unlink(missing_ok=True)
+            except Exception:
+                pass
+        return len(stems)
 
     # ── Persistent Regime Policy Vault ──────────────────────────────────────
     def save_policy_to_vault(self, payload: dict[str, Any]) -> dict[str, Any]:

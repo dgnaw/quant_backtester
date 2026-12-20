@@ -1,7 +1,7 @@
 /**
  * View 5: Run History, Weekly AI Audit Reports & Export
  */
-import { apiGet, downloadTextFile, escHtml, fmtNum, fmtPct, renderIcons } from "../api.js";
+import { apiDelete, apiGet, downloadTextFile, escHtml, fmtNum, fmtPct, renderIcons } from "../api.js";
 
 export function mountHistory(root, ctx) {
   let latestDigestMd = "";
@@ -19,6 +19,9 @@ export function mountHistory(root, ctx) {
             <button type="button" id="wk-refresh-btn" class="btn btn-secondary btn-sm">
               <i data-lucide="refresh-cw"></i> Làm Mới
             </button>
+            <button type="button" id="wk-clear-btn" class="btn btn-danger btn-sm" disabled>
+              <i data-lucide="trash-2"></i> Xóa Tất Cả
+            </button>
           </div>
         </div>
         <div id="wk-table-wrap" class="table-wrap">
@@ -29,9 +32,14 @@ export function mountHistory(root, ctx) {
       <section class="panel stack" aria-label="Lịch sử chạy mô phỏng">
         <div class="panel-header">
           <h2 class="panel-title"><i data-lucide="history"></i> Lịch Sử Các Lần Chạy Trong Phiên</h2>
-          <button type="button" id="hist-refresh-btn" class="btn btn-secondary btn-sm">
-            <i data-lucide="refresh-cw"></i> Làm Mới
-          </button>
+          <div class="row" style="gap:8px;">
+            <button type="button" id="hist-refresh-btn" class="btn btn-secondary btn-sm">
+              <i data-lucide="refresh-cw"></i> Làm Mới
+            </button>
+            <button type="button" id="hist-clear-btn" class="btn btn-danger btn-sm" disabled>
+              <i data-lucide="trash-2"></i> Xóa Tất Cả
+            </button>
+          </div>
         </div>
         <div id="hist-table-wrap" class="table-wrap">
           <div class="empty-state">Đang tải lịch sử...</div>
@@ -42,8 +50,10 @@ export function mountHistory(root, ctx) {
 
   const wrap = root.querySelector("#hist-table-wrap");
   const refreshBtn = root.querySelector("#hist-refresh-btn");
+  const histClearBtn = root.querySelector("#hist-clear-btn");
   const wkWrap = root.querySelector("#wk-table-wrap");
   const wkRefreshBtn = root.querySelector("#wk-refresh-btn");
+  const wkClearBtn = root.querySelector("#wk-clear-btn");
   const wkCopyBtn = root.querySelector("#wk-copy-ai-btn");
   const wkBadge = root.querySelector("#wk-readiness-badge");
 
@@ -55,6 +65,7 @@ export function mountHistory(root, ctx) {
       const digest = data.multi_week_digest || {};
       latestDigestMd = digest.ai_prompt_markdown || "";
       wkCopyBtn.disabled = !items.length;
+      wkClearBtn.disabled = !items.length;
 
       if (!items.length) {
         wkBadge.innerHTML = `<span class="badge badge-warn">0/3 TUẦN</span>`;
@@ -78,7 +89,7 @@ export function mountHistory(root, ctx) {
               <th>Lệnh</th>
               <th>CASH %</th>
               <th>Cờ Chẩn Đoán</th>
-              <th>Tải Xuống</th>
+              <th>Thao Tác</th>
             </tr>
           </thead>
           <tbody>
@@ -101,6 +112,9 @@ export function mountHistory(root, ctx) {
                     <td style="white-space:nowrap;">
                       <button type="button" class="btn btn-secondary btn-sm" data-wk-md="${escHtml(it.report_id)}">.MD</button>
                       <button type="button" class="btn btn-secondary btn-sm" data-wk-json="${escHtml(it.report_id)}">.JSON</button>
+                      <button type="button" class="btn btn-danger btn-sm" data-wk-del="${escHtml(it.report_id)}" title="Xóa báo cáo tuần này">
+                        <i data-lucide="trash-2"></i>
+                      </button>
                     </td>
                   </tr>
                 `;
@@ -130,6 +144,19 @@ export function mountHistory(root, ctx) {
           }
         });
       }
+      for (const btn of wkWrap.querySelectorAll("[data-wk-del]")) {
+        btn.addEventListener("click", async () => {
+          const rid = btn.dataset.wkDel;
+          if (!window.confirm(`Bạn chắc chắn muốn xóa báo cáo tuần '${rid}'?`)) return;
+          try {
+            await apiDelete(`/api/reports/weekly/${encodeURIComponent(rid)}`);
+            ctx.toast("Đã xóa báo cáo tuần.", "info");
+            loadWeeklyReports();
+          } catch (err) {
+            ctx.toast(err.message, "error");
+          }
+        });
+      }
       renderIcons();
     } catch (err) {
       ctx.toast(err.message, "error");
@@ -140,6 +167,7 @@ export function mountHistory(root, ctx) {
     try {
       const resp = await apiGet("/api/history");
       const items = resp.history || [];
+      histClearBtn.disabled = !items.length;
       if (!items.length) {
         wrap.innerHTML = `<div class="empty-state">Chưa có lần chạy nào trong phiên này. Hãy chạy một Backtest hoặc Regime Bot trước!</div>`;
         return;
@@ -155,7 +183,7 @@ export function mountHistory(root, ctx) {
               <th>Sharpe</th>
               <th>Max DD %</th>
               <th>Thời Gian</th>
-              <th>Xuất</th>
+              <th>Thao Tác</th>
             </tr>
           </thead>
           <tbody>
@@ -172,9 +200,12 @@ export function mountHistory(root, ctx) {
                   <td class="num">${fmtNum(s.sharpe_annual, 2)}</td>
                   <td class="num neg">-${fmtNum(Math.abs(s.max_drawdown_pct || 0), 2)}%</td>
                   <td class="num">${escHtml((it.created_at || "").slice(11, 19))} UTC</td>
-                  <td>
+                  <td style="white-space:nowrap;">
                     <button type="button" class="btn btn-secondary btn-sm" data-dl="${escHtml(it.run_id)}">
                       <i data-lucide="download"></i> JSON
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" data-hist-del="${escHtml(it.run_id)}" title="Xóa lần chạy này">
+                      <i data-lucide="trash-2"></i>
                     </button>
                   </td>
                 </tr>
@@ -189,6 +220,19 @@ export function mountHistory(root, ctx) {
           try {
             const detail = await apiGet(`/api/history/${btn.dataset.dl}`);
             downloadTextFile(`${btn.dataset.dl}.json`, JSON.stringify(detail.item, null, 2));
+          } catch (err) {
+            ctx.toast(err.message, "error");
+          }
+        });
+      }
+      for (const btn of wrap.querySelectorAll("[data-hist-del]")) {
+        btn.addEventListener("click", async () => {
+          const rid = btn.dataset.histDel;
+          if (!window.confirm(`Bạn chắc chắn muốn xóa lần chạy '${rid}' khỏi lịch sử?`)) return;
+          try {
+            await apiDelete(`/api/history/${encodeURIComponent(rid)}`);
+            ctx.toast(`Đã xóa ${rid} khỏi lịch sử.`, "info");
+            loadHistory();
           } catch (err) {
             ctx.toast(err.message, "error");
           }
@@ -213,6 +257,26 @@ export function mountHistory(root, ctx) {
 
   refreshBtn.addEventListener("click", loadHistory);
   wkRefreshBtn.addEventListener("click", loadWeeklyReports);
+  wkClearBtn.addEventListener("click", async () => {
+    if (!window.confirm("Bạn chắc chắn muốn XÓA TẤT CẢ báo cáo tuần (AI Audit Reports)? Hành động này không thể hoàn tác.")) return;
+    try {
+      const resp = await apiDelete("/api/reports/weekly");
+      ctx.toast(`Đã xóa toàn bộ ${resp.deleted_count ?? 0} báo cáo tuần.`, "info");
+      loadWeeklyReports();
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    }
+  });
+  histClearBtn.addEventListener("click", async () => {
+    if (!window.confirm("Bạn chắc chắn muốn XÓA TẤT CẢ lịch sử các lần chạy? Hành động này không thể hoàn tác.")) return;
+    try {
+      const resp = await apiDelete("/api/history");
+      ctx.toast(`Đã xóa toàn bộ ${resp.deleted_count ?? 0} lần chạy trong lịch sử.`, "info");
+      loadHistory();
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    }
+  });
   loadWeeklyReports();
   loadHistory();
   renderIcons();

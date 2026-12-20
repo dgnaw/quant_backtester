@@ -185,6 +185,15 @@ class RiskConfig:
     max_correlated_notional: float | None = None
     missing_correlation_policy: MissingCorrelationPolicy = MissingCorrelationPolicy.REJECT
 
+    # Triple-Barrier: Dynamic ATR SL/TP & Time Barrier
+    use_atr_sl_tp: bool = False
+    atr_period: int = 14
+    atr_sl_multiplier: float = 1.5
+    atr_tp_multiplier: float = 3.0
+    min_sl_pct: float = 0.002
+    max_sl_pct: float = 0.015
+    max_holding_bars: int | None = None
+
     def __post_init__(self):
         if self.stop_loss_pct < 0 or self.take_profit_pct < 0:
             raise ValueError("stop_loss_pct và take_profit_pct không được âm.")
@@ -270,6 +279,49 @@ class RiskConfig:
             and float(self.stop_out_level_pct) > float(self.margin_call_level_pct) + 1e-9
         ):
             raise ValueError("stop_out_level_pct không được lớn hơn margin_call_level_pct.")
+
+        # Validate Triple-Barrier: Dynamic ATR SL/TP & Time Barrier
+        self.use_atr_sl_tp = bool(self.use_atr_sl_tp)
+        if (
+            isinstance(self.atr_period, bool)
+            or not isinstance(self.atr_period, int)
+            or self.atr_period < 2
+        ):
+            raise ValueError(
+                f"RiskConfig.atr_period phải là số nguyên >= 2 (nhận {self.atr_period!r})."
+            )
+        for fname, val in (
+            ("atr_sl_multiplier", self.atr_sl_multiplier),
+            ("atr_tp_multiplier", self.atr_tp_multiplier),
+            ("min_sl_pct", self.min_sl_pct),
+            ("max_sl_pct", self.max_sl_pct),
+        ):
+            if (
+                isinstance(val, bool)
+                or not isinstance(val, (int, float))
+                or not math.isfinite(float(val))
+                or float(val) <= 0.0
+            ):
+                raise ValueError(
+                    f"RiskConfig.{fname} phải lớn hơn 0 và hữu hạn (nhận {val!r})."
+                )
+        self.atr_sl_multiplier = float(self.atr_sl_multiplier)
+        self.atr_tp_multiplier = float(self.atr_tp_multiplier)
+        self.min_sl_pct = float(self.min_sl_pct)
+        self.max_sl_pct = float(self.max_sl_pct)
+        if self.min_sl_pct > self.max_sl_pct:
+            raise ValueError(
+                f"RiskConfig.min_sl_pct ({self.min_sl_pct}) không được lớn hơn max_sl_pct ({self.max_sl_pct})."
+            )
+        if self.max_holding_bars is not None:
+            if (
+                isinstance(self.max_holding_bars, bool)
+                or not isinstance(self.max_holding_bars, int)
+                or self.max_holding_bars < 1
+            ):
+                raise ValueError(
+                    f"RiskConfig.max_holding_bars phải là None hoặc số nguyên >= 1 (nhận {self.max_holding_bars!r})."
+                )
 
         # Chuẩn hóa correlation_matrix: hỗ trợ cả dict[(sym_a, sym_b), float] và dict[sym_a, dict[sym_b, float]]
         norm_corr: dict[tuple[str, str], float] = {}
@@ -420,6 +472,34 @@ class EngineConfig:
     def initial_balance(self) -> float:
         return self.account.initial_balance
 
+    @property
+    def use_atr_sl_tp(self) -> bool:
+        return self.risk.use_atr_sl_tp
+
+    @property
+    def atr_period(self) -> int:
+        return self.risk.atr_period
+
+    @property
+    def atr_sl_multiplier(self) -> float:
+        return self.risk.atr_sl_multiplier
+
+    @property
+    def atr_tp_multiplier(self) -> float:
+        return self.risk.atr_tp_multiplier
+
+    @property
+    def min_sl_pct(self) -> float:
+        return self.risk.min_sl_pct
+
+    @property
+    def max_sl_pct(self) -> float:
+        return self.risk.max_sl_pct
+
+    @property
+    def max_holding_bars(self) -> int | None:
+        return self.risk.max_holding_bars
+
 
 class BacktestConfig(EngineConfig):
     """Lớp kế thừa để đảm bảo backward compatibility với code cũ."""
@@ -445,6 +525,13 @@ class BacktestConfig(EngineConfig):
         limit_penetration: float = 0.0,
         default_position_mode: PositionMode = PositionMode.NETTING_SINGLE,
         position_mode_by_symbol: dict[str, PositionMode] | None = None,
+        use_atr_sl_tp: bool = False,
+        atr_period: int = 14,
+        atr_sl_multiplier: float = 1.5,
+        atr_tp_multiplier: float = 3.0,
+        min_sl_pct: float = 0.002,
+        max_sl_pct: float = 0.015,
+        max_holding_bars: int | None = None,
     ):
         super().__init__(
             account=AccountConfig(initial_balance=initial_balance, base_currency=base_currency),
@@ -459,7 +546,17 @@ class BacktestConfig(EngineConfig):
                 fee_rate_per_side=fee_rate_per_side, commission_per_lot=commission_per_lot
             ),
             slippage=SlippageConfig(slippage_price=slippage_price),
-            risk=RiskConfig(stop_loss_pct=stop_loss_pct, take_profit_pct=take_profit_pct),
+            risk=RiskConfig(
+                stop_loss_pct=stop_loss_pct,
+                take_profit_pct=take_profit_pct,
+                use_atr_sl_tp=use_atr_sl_tp,
+                atr_period=atr_period,
+                atr_sl_multiplier=atr_sl_multiplier,
+                atr_tp_multiplier=atr_tp_multiplier,
+                min_sl_pct=min_sl_pct,
+                max_sl_pct=max_sl_pct,
+                max_holding_bars=max_holding_bars,
+            ),
             bars_per_year=bars_per_year,
             force_close_at_end=force_close_at_end,
             reverse_policy=reverse_policy,

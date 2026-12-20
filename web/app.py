@@ -161,6 +161,19 @@ def create_app(adapter: QuantWebAdapter | None = None) -> Flask:
         except KeyError as exc:
             return _json_error(str(exc), 404, "NotFound")
 
+    @app.delete("/api/reports/weekly/<report_id>")
+    def api_weekly_report_delete(report_id: str) -> Any:
+        try:
+            svc.delete_weekly_report(report_id)
+            return jsonify({"ok": True, "deleted": report_id})
+        except KeyError as exc:
+            return _json_error(str(exc), 404, "NotFound")
+
+    @app.delete("/api/reports/weekly")
+    def api_weekly_report_clear() -> Any:
+        deleted_count = svc.clear_weekly_reports()
+        return jsonify({"ok": True, "deleted_count": deleted_count})
+
     @app.get("/api/policies")
     def api_policies_list() -> Any:
         return jsonify({"ok": True, "policies": svc.list_saved_policies()})
@@ -256,6 +269,19 @@ def create_app(adapter: QuantWebAdapter | None = None) -> Flask:
             return jsonify({"ok": True, "item": item})
         except KeyError as exc:
             return _json_error(str(exc), 404, "NotFound")
+
+    @app.delete("/api/history/<run_id>")
+    def api_history_delete(run_id: str) -> Any:
+        try:
+            svc.delete_history_item(run_id)
+            return jsonify({"ok": True, "deleted": run_id})
+        except KeyError as exc:
+            return _json_error(str(exc), 404, "NotFound")
+
+    @app.delete("/api/history")
+    def api_history_clear() -> Any:
+        deleted_count = svc.clear_history()
+        return jsonify({"ok": True, "deleted_count": deleted_count})
 
     @app.get("/api/mt5/status")
     def api_mt5_status() -> Any:

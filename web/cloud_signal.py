@@ -185,6 +185,12 @@ def format_telegram_signal_message(scan_result: dict[str, Any], *, source_label:
         f"🧭 Chế độ: <b>{html.escape(str(sig.get('regime') or 'UNKNOWN'))}</b> · Chiến lược: <code>{html.escape(str(sig.get('strategy_name') or 'CASH'))}</code>",
     ]
 
+    ml_info = sig.get("meta_labeling") or {}
+    if isinstance(ml_info, dict) and ml_info.get("enabled") and ml_info.get("prob_pct") is not None:
+        prob_pct = float(ml_info["prob_pct"])
+        min_prob_pct = float(ml_info.get("min_prob_pct", 50.0))
+        lines.append(f"🤖 Độ tin cậy ML: <b>{prob_pct:.1f}%</b> (ngưỡng ≥ {min_prob_pct:.0f}%)")
+
     if plan:
         entry_px = plan.get("entry_price")
         sl_px = plan.get("stop_loss_price")

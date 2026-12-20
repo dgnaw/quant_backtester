@@ -110,6 +110,7 @@ const liveStore = {
     strategy: null,
     sl: "0.45",
     tp: "1.1",
+    useAtrSlTp: false,
     refreshMt5: true,
     soundAlert: true,
     sendTelegram: true,
@@ -216,6 +217,7 @@ async function runLiveScan() {
       engine_config: {
         stop_loss_pct: slPct,
         take_profit_pct: tpPct,
+        use_atr_sl_tp: !!cfg.useAtrSlTp,
         fee_rate: 0.00015,
         slippage_rate: 0.0001,
       },
@@ -410,6 +412,11 @@ export function mountLiveSignal(root, ctx) {
         </div>
 
         <label class="checkbox-row">
+          <input id="ls-use-atr" type="checkbox" ${cfg.useAtrSlTp ? "checked" : ""} />
+          <span>SL/TP động ATR</span>
+        </label>
+
+        <label class="checkbox-row">
           <input id="ls-refresh-mt5" type="checkbox" ${cfg.refreshMt5 ? "checked" : ""} />
           <span>Kéo nến mới nhất từ MT5 trước khi quét (SQLite)</span>
         </label>
@@ -573,6 +580,7 @@ export function mountLiveSignal(root, ctx) {
   const strategyEl = root.querySelector("#ls-strategy");
   const slEl = root.querySelector("#ls-sl");
   const tpEl = root.querySelector("#ls-tp");
+  const useAtrEl = root.querySelector("#ls-use-atr");
   const refreshMt5El = root.querySelector("#ls-refresh-mt5");
   const newsGuardEl = root.querySelector("#ls-news-guard");
   const newsBeforeEl = root.querySelector("#ls-news-before");
@@ -850,6 +858,11 @@ export function mountLiveSignal(root, ctx) {
         ? `<span class="badge badge-pass">MT5 ĐÃ CẬP NHẬT</span>`
         : `<span class="badge badge-warn" title="${escHtml(mt5.error || "")}">MT5 BỎ QUA (DÙNG DỮ LIỆU SQLITE)</span>`
       : "";
+    const mlInfo = sig.meta_labeling || null;
+    const mlBadge =
+      mlInfo && mlInfo.enabled && mlInfo.prob_pct != null
+        ? `<span class="badge ${mlInfo.blocked_latest ? "badge-warn" : "badge-pass"} mono" title="Ngưỡng ML ≥ ${fmtNum(mlInfo.min_prob_pct, 0)}%">ML: ${fmtNum(mlInfo.prob_pct, 1)}%</span>`
+        : "";
 
     const planHtml = plan
       ? `
@@ -890,6 +903,7 @@ export function mountLiveSignal(root, ctx) {
           <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             <span class="badge ${regimeBadgeClass(sig.regime)}">${escHtml(sig.regime || "UNKNOWN")}</span>
             <span class="badge badge-info mono">${escHtml(sig.strategy_name || "CASH")}</span>
+            ${mlBadge}
             ${mt5Note}
           </div>
         </div>
@@ -1013,6 +1027,7 @@ export function mountLiveSignal(root, ctx) {
     liveStore.runtime.lastAlertKey = "";
     liveStore.config.sl = "0.5";
     liveStore.config.tp = "1.25";
+    liveStore.config.useAtrSlTp = false;
     liveStore.config.transition = "HOLD_UNTIL_EXIT";
     liveStore.config.refreshMt5 = true;
     liveStore.config.soundAlert = true;
@@ -1020,6 +1035,7 @@ export function mountLiveSignal(root, ctx) {
     clearCharts();
     slEl.value = "0.5";
     tpEl.value = "1.25";
+    useAtrEl.checked = false;
     transitionEl.value = "HOLD_UNTIL_EXIT";
     refreshMt5El.checked = true;
     soundAlertEl.checked = true;
@@ -1086,6 +1102,9 @@ export function mountLiveSignal(root, ctx) {
   });
   tpEl.addEventListener("input", () => {
     liveStore.config.tp = tpEl.value;
+  });
+  useAtrEl.addEventListener("change", () => {
+    liveStore.config.useAtrSlTp = useAtrEl.checked;
   });
   refreshMt5El.addEventListener("change", () => {
     liveStore.config.refreshMt5 = refreshMt5El.checked;

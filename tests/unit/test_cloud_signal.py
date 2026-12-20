@@ -85,6 +85,18 @@ def test_format_telegram_signal_message_and_dedup_scan(tmp_path: Path) -> None:
     assert "3698.28" in msg
     assert "3755.87" in msg
     assert "1 : 2.44" in msg
+    assert "Độ tin cậy ML" not in msg
+
+    # Verify ML confidence line renders when meta_labeling is enabled
+    sample_scan_ml = {
+        **sample_scan,
+        "signal": {
+            **sample_scan["signal"],
+            "meta_labeling": {"enabled": True, "prob_pct": 64.5, "min_prob_pct": 50.0, "blocked_latest": False},
+        },
+    }
+    msg_ml = format_telegram_signal_message(sample_scan_ml, source_label="TwelveData:XAU/USD:15min")
+    assert "🤖 Độ tin cậy ML: <b>64.5%</b> (ngưỡng ≥ 50%)" in msg_ml
 
     # Build 220 synthetic bars and run end-to-end cloud scan with mocked Telegram poster
     n = 220

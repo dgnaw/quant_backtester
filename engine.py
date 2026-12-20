@@ -1,5 +1,7 @@
 """Strategy-agnostic event-driven OHLC backtest engine."""
 from __future__ import annotations
+from dataclasses import replace
+import math
 from typing import Any
 import uuid
 import pandas as pd
@@ -384,6 +386,51 @@ class BacktestEngine:
             return FixedSlippageModel(cfg.slippage.slippage_price)
         return ZeroSlippageModel()
 
+    @staticmethod
+    def _compute_causal_atr(df_bars: pd.DataFrame, period: int) -> list[float]:
+        """
+        Compute Wilder's ATR(period) strictly causally.
+        atr[t] depends ONLY on OHLC bars <= t (zero look-ahead).
+        Returns NaN for indices < period - 1.
+        """
+        if df_bars.empty or not {"high", "low", "close"}.issubset(df_bars.columns):
+            return [math.nan] * len(df_bars)
+        high = pd.to_numeric(df_bars["high"], errors="coerce").astype(float)
+        low = pd.to_numeric(df_bars["low"], errors="coerce").astype(float)
+        close = pd.to_numeric(df_bars["close"], errors="coerce").astype(float)
+        prev_close = close.shift(1)
+        tr = pd.concat(
+            [
+                (high - low).abs(),
+                (high - prev_close).abs(),
+                (low - prev_close).abs(),
+            ],
+            axis=1,
+        ).max(axis=1)
+        atr = tr.ewm(alpha=1.0 / float(period), adjust=False, min_periods=int(period)).mean()
+        return atr.tolist()
+
+    def _compute_dynamic_atr_sl_tp_pcts(
+        self,
+        atr_values: list[float] | None,
+        ref_bar_index: int,
+        entry_price: float,
+    ) -> tuple[float, float] | None:
+        cfg_risk = self.config.risk
+        if not cfg_risk.use_atr_sl_tp or atr_values is None:
+            return None
+        if ref_bar_index < 0 or ref_bar_index >= len(atr_values):
+            return None
+        atr_val = atr_values[ref_bar_index]
+        if not math.isfinite(atr_val) or atr_val <= 0.0:
+            return None
+        if not math.isfinite(entry_price) or entry_price <= 0.0:
+            return None
+        raw_sl_pct = (atr_val * cfg_risk.atr_sl_multiplier) / entry_price
+        sl_pct = min(max(raw_sl_pct, cfg_risk.min_sl_pct), cfg_risk.max_sl_pct)
+        tp_pct = sl_pct * (cfg_risk.atr_tp_multiplier / cfg_risk.atr_sl_multiplier)
+        return sl_pct, tp_pct
+
     def _resolve_execution_mode(self, strategy: Strategy, run_mode: StrategyMode | None) -> StrategyMode:
         strategy.__class__.validate_mode_contract()
         strat_mode = getattr(strategy, "mode", StrategyMode.VECTORIZED)
@@ -565,6 +612,9 @@ class BacktestEngine:
         portfolio: Portfolio | None = None,
         account: Account | None = None,
         quote_bar: QuoteBar | None = None,
+        atr_values: list[float] | None = None,
+        dynamic_atr_sl_orders: set[str] | None = None,
+        dynamic_atr_tp_orders: set[str] | None = None,
     ) -> Order | None:
         cfg = self.config
         if intent.origin == OrderOrigin.STRATEGY_EXIT or intent.reason == "STRATEGY_EXIT":
@@ -608,6 +658,27 @@ class BacktestEngine:
         else:
             ref_price = default_ref_price
 
+        needs_dynamic_sl = (
+            cfg.risk.use_atr_sl_tp
+            and intent.stop_loss_price is None
+            and intent.stop_loss_pct is None
+        )
+        needs_dynamic_tp = (
+            cfg.risk.use_atr_sl_tp
+            and intent.take_profit_price is None
+            and intent.take_profit_pct is None
+        )
+        if needs_dynamic_sl or needs_dynamic_tp:
+            pre_atr_idx = bar_index if eligible_from_bar > bar_index else (bar_index - 1)
+            dyn_pcts = self._compute_dynamic_atr_sl_tp_pcts(atr_values, pre_atr_idx, ref_price)
+            if dyn_pcts is not None:
+                dyn_sl_pct, dyn_tp_pct = dyn_pcts
+                intent = replace(
+                    intent,
+                    stop_loss_pct=dyn_sl_pct if needs_dynamic_sl else intent.stop_loss_pct,
+                    take_profit_pct=dyn_tp_pct if needs_dynamic_tp else intent.take_profit_pct,
+                )
+
         risk_ctx: RiskContext | None = None
         if portfolio is not None and account is not None:
             risk_ctx = self._build_risk_context(
@@ -627,13 +698,19 @@ class BacktestEngine:
         if approved_intent is not None:
             qty_lots = approved_intent.quantity if approved_intent.quantity is not None else cfg.instrument.lot_size
             order_units = cfg.instrument.lots_to_units(qty_lots)
-            return order_manager.create_from_intent(
+            created_order = order_manager.create_from_intent(
                 approved_intent,
                 time=bar_time,
                 units=order_units,
                 bar_index=bar_index,
                 eligible_from_bar=eligible_from_bar,
             )
+            if created_order is not None:
+                if needs_dynamic_sl and dynamic_atr_sl_orders is not None:
+                    dynamic_atr_sl_orders.add(created_order.order_id)
+                if needs_dynamic_tp and dynamic_atr_tp_orders is not None:
+                    dynamic_atr_tp_orders.add(created_order.order_id)
+            return created_order
 
         reject_reason = getattr(self.risk_manager, "last_reject_reason", None) or "RISK_REJECTED"
         raw_qty = intent.quantity if isinstance(intent.quantity, (int, float)) and intent.quantity > 0 else cfg.instrument.lot_size
@@ -803,6 +880,13 @@ class BacktestEngine:
 
         pending_exit_order: Order | None = None
         equity_rows: list[dict[str, Any]] = []
+        atr_values: list[float] | None = (
+            self._compute_causal_atr(df_bars, cfg.risk.atr_period)
+            if cfg.risk.use_atr_sl_tp
+            else None
+        )
+        dynamic_atr_sl_orders: set[str] = set()
+        dynamic_atr_tp_orders: set[str] = set()
 
         def _commit(prop, b_idx: int, **kw):
             fill_obj = exec_model.commit_proposal(prop, order_manager, portfolio, **kw)
@@ -856,6 +940,9 @@ class BacktestEngine:
                             portfolio=portfolio,
                             account=account,
                             quote_bar=quote_bar,
+                            atr_values=atr_values,
+                            dynamic_atr_sl_orders=dynamic_atr_sl_orders,
+                            dynamic_atr_tp_orders=dynamic_atr_tp_orders,
                         )
                         if created is not None and created.origin == OrderOrigin.STRATEGY_EXIT:
                             pending_exit_order = created
@@ -921,6 +1008,9 @@ class BacktestEngine:
                                         portfolio=portfolio,
                                         account=account,
                                         quote_bar=quote_bar,
+                                        atr_values=atr_values,
+                                        dynamic_atr_sl_orders=dynamic_atr_sl_orders,
+                                        dynamic_atr_tp_orders=dynamic_atr_tp_orders,
                                     )
                 pending_exit_order = None
                 if tracker is not None:
@@ -946,6 +1036,16 @@ class BacktestEngine:
                         quote_bar=quote_bar,
                         ref_price=entry_open_prop.fill_price,
                     )
+                    if cfg.risk.use_atr_sl_tp and atr_values is not None:
+                        dyn_pcts = self._compute_dynamic_atr_sl_tp_pcts(
+                            atr_values, i - 1, entry_open_prop.fill_price
+                        )
+                        if dyn_pcts is not None:
+                            dyn_sl_pct, dyn_tp_pct = dyn_pcts
+                            if entry_order.order_id in dynamic_atr_sl_orders:
+                                entry_order.stop_loss_pct = dyn_sl_pct
+                            if entry_order.order_id in dynamic_atr_tp_orders:
+                                entry_order.take_profit_pct = dyn_tp_pct
                     ok, reason, sl_p, tp_p = self._finalize_sl_tp(
                         self.risk_manager, entry_order, entry_open_prop.fill_price, context=ctx_open
                     )
@@ -1001,6 +1101,16 @@ class BacktestEngine:
                         quote_bar=quote_bar,
                         ref_price=range_entry_prop.fill_price,
                     )
+                    if cfg.risk.use_atr_sl_tp and atr_values is not None:
+                        dyn_pcts = self._compute_dynamic_atr_sl_tp_pcts(
+                            atr_values, i - 1, range_entry_prop.fill_price
+                        )
+                        if dyn_pcts is not None:
+                            dyn_sl_pct, dyn_tp_pct = dyn_pcts
+                            if entry_order.order_id in dynamic_atr_sl_orders:
+                                entry_order.stop_loss_pct = dyn_sl_pct
+                            if entry_order.order_id in dynamic_atr_tp_orders:
+                                entry_order.take_profit_pct = dyn_tp_pct
                     ok, reason, sl_p, tp_p = self._finalize_sl_tp(
                         self.risk_manager, entry_order, range_entry_prop.fill_price, context=ctx_range
                     )
@@ -1031,6 +1141,39 @@ class BacktestEngine:
             order_manager.check_expirations_after_bar(
                 bar_index=i, timestamp=bar_time, next_timestamp=next_bar_time
             )
+
+            # 3.1b Time Barrier (max_holding_bars) at Bar Close (after intrabar SL/TP check)
+            pos = portfolio.get_position(symbol)
+            if (
+                cfg.risk.max_holding_bars is not None
+                and not pos.is_flat
+                and pos.opened_bar_index is not None
+                and (i - pos.opened_bar_index) >= cfg.risk.max_holding_bars
+            ):
+                tb_prop = exec_model.propose_forced_liquidation(
+                    pos,
+                    quote_bar,
+                    bar_index=i,
+                    phase=ExecutionPhase.CLOSE,
+                    reason="TIME_BARRIER",
+                )
+                if tb_prop is not None:
+                    tb_fill = _commit(tb_prop, i)
+                    pos = portfolio.get_position(symbol)
+                    if hasattr(strategy, "on_fill"):
+                        strategy.on_fill(FillView.from_fill(tb_fill))
+                    if (
+                        pending_exit_order is not None
+                        and pending_exit_order.status == OrderStatus.PENDING
+                        and pos.is_flat
+                    ):
+                        order_manager.cancel_order(
+                            pending_exit_order,
+                            timestamp=bar_time,
+                            bar_index=i,
+                            reason="POSITION_ALREADY_CLOSED",
+                        )
+                        pending_exit_order = None
 
             # 3.2 Mark-to-Market Equity & Risk State Update at Bar Close
             pos = portfolio.get_position(symbol)
@@ -1166,6 +1309,9 @@ class BacktestEngine:
                         portfolio=portfolio,
                         account=account,
                         quote_bar=quote_bar,
+                        atr_values=atr_values,
+                        dynamic_atr_sl_orders=dynamic_atr_sl_orders,
+                        dynamic_atr_tp_orders=dynamic_atr_tp_orders,
                     )
                     if created is not None and created.origin == OrderOrigin.STRATEGY_EXIT:
                         pending_exit_order = created
@@ -1321,6 +1467,11 @@ class BacktestEngine:
         active_directives: dict[str, Any] = {}
         pending_intent: OrderIntent | None = None
         equity_rows: list[dict[str, Any]] = []
+        atr_values: list[float] | None = (
+            self._compute_causal_atr(df_bars, cfg.risk.atr_period)
+            if cfg.risk.use_atr_sl_tp
+            else None
+        )
 
         def _commit_custom_fill(fill_obj, b_idx: int) -> None:
             if fill_obj.fill_id in portfolio._processed_fill_ids:
@@ -1375,6 +1526,8 @@ class BacktestEngine:
                     if pos.is_flat and rev_sig is not None:
                         rev_intent = translator.translate(rev_sig, pos.to_view())
                         if rev_intent is not None:
+                            rev_needs_sl = cfg.risk.use_atr_sl_tp and rev_intent.stop_loss_price is None and rev_intent.stop_loss_pct is None
+                            rev_needs_tp = cfg.risk.use_atr_sl_tp and rev_intent.take_profit_price is None and rev_intent.take_profit_pct is None
                             approved_rev = self._call_approve(
                                 self.risk_manager, rev_intent, account.balance, account.equity, open_price
                             )
@@ -1386,17 +1539,28 @@ class BacktestEngine:
                                 if fill:
                                     _commit_custom_fill(fill, i)
                                     pos = portfolio.get_position(symbol)
+                                    eff_sl_pct = approved_rev.stop_loss_pct
+                                    eff_tp_pct = approved_rev.take_profit_pct
+                                    if rev_needs_sl or rev_needs_tp:
+                                        dyn_pcts = self._compute_dynamic_atr_sl_tp_pcts(atr_values, i - 1, fill.price)
+                                        if dyn_pcts is not None:
+                                            if rev_needs_sl:
+                                                eff_sl_pct = dyn_pcts[0]
+                                            if rev_needs_tp:
+                                                eff_tp_pct = dyn_pcts[1]
                                     active_directives = {
                                         "stop_loss_price": approved_rev.stop_loss_price,
                                         "take_profit_price": approved_rev.take_profit_price,
-                                        "stop_loss_pct": approved_rev.stop_loss_pct,
-                                        "take_profit_pct": approved_rev.take_profit_pct,
+                                        "stop_loss_pct": eff_sl_pct,
+                                        "take_profit_pct": eff_tp_pct,
                                     }
                                     if hasattr(strategy, "on_fill"):
                                         strategy.on_fill(FillView.from_fill(fill))
                             elif hasattr(strategy, "on_intent_rejected"):
                                 strategy.on_intent_rejected(rev_intent, getattr(self.risk_manager, "last_reject_reason", "RISK_REJECTED"))
                 elif pos.is_flat and pending_intent.reason != "STRATEGY_EXIT":
+                    pend_needs_sl = cfg.risk.use_atr_sl_tp and pending_intent.stop_loss_price is None and pending_intent.stop_loss_pct is None
+                    pend_needs_tp = cfg.risk.use_atr_sl_tp and pending_intent.take_profit_price is None and pending_intent.take_profit_pct is None
                     approved_intent = self._call_approve(
                         self.risk_manager, pending_intent, account.balance, account.equity, open_price
                     )
@@ -1408,11 +1572,20 @@ class BacktestEngine:
                         if fill:
                             _commit_custom_fill(fill, i)
                             pos = portfolio.get_position(symbol)
+                            eff_sl_pct = approved_intent.stop_loss_pct
+                            eff_tp_pct = approved_intent.take_profit_pct
+                            if pend_needs_sl or pend_needs_tp:
+                                dyn_pcts = self._compute_dynamic_atr_sl_tp_pcts(atr_values, i - 1, fill.price)
+                                if dyn_pcts is not None:
+                                    if pend_needs_sl:
+                                        eff_sl_pct = dyn_pcts[0]
+                                    if pend_needs_tp:
+                                        eff_tp_pct = dyn_pcts[1]
                             active_directives = {
                                 "stop_loss_price": approved_intent.stop_loss_price,
                                 "take_profit_price": approved_intent.take_profit_price,
-                                "stop_loss_pct": approved_intent.stop_loss_pct,
-                                "take_profit_pct": approved_intent.take_profit_pct,
+                                "stop_loss_pct": eff_sl_pct,
+                                "take_profit_pct": eff_tp_pct,
                             }
                             if hasattr(strategy, "on_fill"):
                                 strategy.on_fill(FillView.from_fill(fill))
@@ -1434,6 +1607,30 @@ class BacktestEngine:
                         active_directives.clear()
                         if hasattr(strategy, "on_fill"):
                             strategy.on_fill(FillView.from_fill(fill))
+
+            if (
+                cfg.risk.max_holding_bars is not None
+                and not pos.is_flat
+                and pos.opened_bar_index is not None
+                and (i - pos.opened_bar_index) >= cfg.risk.max_holding_bars
+            ):
+                tb_side = OrderSide.SELL if pos.is_long else OrderSide.BUY
+                tb_intent = OrderIntent(
+                    symbol=symbol,
+                    side=tb_side,
+                    order_type=OrderType.MARKET,
+                    limit_price=float(row["close"]),
+                    quantity=pos.quantity,
+                    reason="TIME_BARRIER",
+                )
+                order = order_manager.create_from_intent(tb_intent, bar_time, pos.units, bar_index=i)
+                fill = self.execution_model.execute_order(order, row)
+                if fill:
+                    _commit_custom_fill(fill, i)
+                    pos = portfolio.get_position(symbol)
+                    active_directives.clear()
+                    if hasattr(strategy, "on_fill"):
+                        strategy.on_fill(FillView.from_fill(fill))
 
             pos = portfolio.get_position(symbol)
             current_equity = portfolio.get_equity({symbol: float(row["close"])})

@@ -462,3 +462,181 @@ def test_telegram_config_endpoints(tmp_path) -> None:
     assert d2["configured"] is True
     assert d2["chat_id"] == "55599999"
 
+
+def test_history_and_weekly_report_delete_single_and_all(tmp_path) -> None:
+    import json
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    hist_dir = tmp_path / "hist"
+    wk_dir = tmp_path / "weekly"
+    wk_dir.mkdir(parents=True, exist_ok=True)
+    # Seed 2 fake weekly reports (.json + .md)
+    for wid in ("weekly_regime_test_2026-W49", "weekly_regime_test_2026-W50"):
+        (wk_dir / f"{wid}.json").write_text(
+            json.dumps({"report_id": wid, "week_label": wid[-8:], "dataset_id": "test", "metrics": {}}),
+            encoding="utf-8",
+        )
+        (wk_dir / f"{wid}.md").write_text(f"# {wid}\n", encoding="utf-8")
+
+    adapter = QuantWebAdapter(
+        history_dir=hist_dir,
+        policies_dir=tmp_path / "policies",
+        news_dir=tmp_path / "news",
+        weekly_dir=wk_dir,
+    )
+    app = create_app(adapter=adapter)
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    # Create 2 history runs via quick backtest
+    for _ in range(2):
+        r = client.post(
+            "/api/backtest/run",
+            json={"dataset_id": "synthetic_multi_regime_360", "strategy_name": "ema_trend"},
+        )
+        assert r.status_code == 200
+
+    hist_before = client.get("/api/history").get_json()["history"]
+    assert len(hist_before) == 2
+
+    # Single delete history
+    rid0 = hist_before[0]["run_id"]
+    r_del_one = client.delete(f"/api/history/{rid0}")
+    assert r_del_one.status_code == 200
+    assert len(client.get("/api/history").get_json()["history"]) == 1
+    assert not (hist_dir / f"{rid0}.json").exists()
+
+    # Delete all history
+    r_del_all = client.delete("/api/history")
+    assert r_del_all.status_code == 200
+    assert r_del_all.get_json()["deleted_count"] == 1
+    assert client.get("/api/history").get_json()["history"] == []
+
+    # Single delete weekly report (.json + .md)
+    r_wk_one = client.delete("/api/reports/weekly/weekly_regime_test_2026-W49")
+    assert r_wk_one.status_code == 200
+    assert not (wk_dir / "weekly_regime_test_2026-W49.json").exists()
+    assert not (wk_dir / "weekly_regime_test_2026-W49.md").exists()
+    assert (wk_dir / "weekly_regime_test_2026-W50.json").exists()
+
+    # Delete all weekly reports
+    r_wk_all = client.delete("/api/reports/weekly")
+    assert r_wk_all.status_code == 200
+    assert r_wk_all.get_json()["deleted_count"] == 1
+    assert not (wk_dir / "weekly_regime_test_2026-W50.json").exists()
+    assert not (wk_dir / "weekly_regime_test_2026-W50.md").exists()
+
+
+def test_regime_meta_labeling_atr_and_live_signal_vault_integration(tmp_path) -> None:
+    import math
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    adapter = QuantWebAdapter(
+        history_dir=tmp_path / "hist",
+        policies_dir=tmp_path / "policies",
+        news_dir=tmp_path / "news",
+    )
+    # Pre-seed empty news cache so test is 100% offline & fast
+    news_dir = tmp_path / "news"
+    news_dir.mkdir(parents=True, exist_ok=True)
+    (news_dir / "xauusd_news_cache.json").write_text(
+        '{"fetched_unix": 9999999999, "fetched_at": "test", "calendar_events": [], "headlines": []}',
+        encoding="utf-8",
+    )
+
+    # Upload a 500-bar oscillating + trending synthetic CSV so meta-labeling has plenty of signals
+    n = 500
+    times = pd.date_range("2025-01-01", periods=n, freq="15min", tz="UTC")
+    closes = [
+        3000.0 + 0.35 * i + 25.0 * math.sin(i / 6.0) + 12.0 * math.cos(i / 17.0)
+        for i in range(n)
+    ]
+    opens = [closes[max(0, i - 1)] for i in range(n)]
+    csv_buf = io.StringIO()
+    pd.DataFrame(
+        {
+            "time": times,
+            "open": opens,
+            "high": [max(o, c) + 5.0 for o, c in zip(opens, closes)],
+            "low": [min(o, c) - 5.0 for o, c in zip(opens, closes)],
+            "close": closes,
+            "volume": [1000.0 + (i % 5) * 150.0 for i in range(n)],
+        }
+    ).to_csv(csv_buf, index=False)
+    ds_meta = adapter.datasets.register_csv_bytes("meta_atr_test.csv", csv_buf.getvalue().encode("utf-8"))
+    ds_id = ds_meta["dataset_id"]
+
+    app = create_app(adapter=adapter)
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    # 1. Train Regime Bot with Meta-Labeling ML + Dynamic ATR SL/TP + Time Barrier
+    r_reg = client.post(
+        "/api/regime/train-and-run",
+        json={
+            "dataset_id": ds_id,
+            "train_ratio": 0.65,
+            "preset": "core_7",
+            "transition_policy": "HOLD_UNTIL_EXIT",
+            "enable_meta_labeling": True,
+            "meta_min_prob": 0.50,
+            "engine_config": {
+                "fee_rate": 0.0001,
+                "slippage_rate": 0.0001,
+                "stop_loss_pct": 0.005,
+                "take_profit_pct": 0.012,
+                "use_atr_sl_tp": True,
+                "max_holding_bars": 24,
+            },
+            "detector_config": {"granularity": "TREND_ONLY", "min_confirm_bars": 2},
+            "trainer_config": {"min_trades_per_regime": 1, "min_score_to_trade": -50.0},
+        },
+    )
+    assert r_reg.status_code == 200
+    reg_data = r_reg.get_json()["data"]
+    assert reg_data["meta_labeling"]["enabled"] is True
+    assert "diagnostics" in reg_data["meta_labeling"]
+    assert isinstance(reg_data["meta_labeling"]["blocked_oos_signals"], int)
+    pm = reg_data["policy_map"]
+    assert "meta_model" in pm["metadata"]
+    assert pm["metadata"]["meta_min_prob"] == 0.50
+
+    # Ensure meta_model is fitted so scan_live_signal activates MetaFilteredStrategy
+    if not pm["metadata"]["meta_model"].get("is_fitted"):
+        pm["metadata"]["meta_model"]["is_fitted"] = True
+
+    # 2. Save policy (with embedded meta_model) to Policy Vault
+    r_save = client.post(
+        "/api/policies",
+        json={
+            "name": "Meta ML + ATR Policy",
+            "dataset_id": ds_id,
+            "preset": "core_7",
+            "oos_metrics": reg_data["oos_metrics"],
+            "engine_config": {"use_atr_sl_tp": True, "max_holding_bars": 24},
+            "policy_map": pm,
+        },
+    )
+    assert r_save.status_code == 200
+    pid = r_save.get_json()["policy"]["policy_id"]
+
+    # 3. Call /api/signal/scan using saved policy_id and verify meta_labeling is active
+    r_scan = client.post(
+        "/api/signal/scan",
+        json={
+            "dataset_id": ds_id,
+            "mode": "POLICY_MAP",
+            "policy_id": pid,
+            "refresh_mt5": False,
+            "enable_news_guard": False,
+            "engine_config": {"use_atr_sl_tp": True, "max_holding_bars": 24},
+        },
+    )
+    assert r_scan.status_code == 200
+    sig = r_scan.get_json()["data"]["signal"]
+    assert sig["meta_labeling"]["enabled"] is True
+    assert sig["meta_labeling"]["min_prob_pct"] == 50.0
+    assert any(r["title"] == "Bộ lọc Meta-Labeling ML" for r in sig["analysis"]["reasons"])
+
+
+

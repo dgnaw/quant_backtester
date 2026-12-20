@@ -85,6 +85,28 @@ export function mountRegimeBot(root, ctx) {
         </label>
 
         <div class="panel-header" style="margin-top:4px; margin-bottom:2px;">
+          <h3 class="panel-title"><i data-lucide="brain"></i> Meta-Labeling ML &amp; Triple-Barrier</h3>
+        </div>
+        <label class="checkbox-row">
+          <input id="rb-meta-ml" type="checkbox" />
+          <span>Bật Bộ lọc Meta-Labeling ML (khuyên dùng — lọc kèo nhiễu)</span>
+        </label>
+        <div class="grid-2">
+          <div class="field">
+            <label for="rb-meta-prob">Ngưỡng ML (%)</label>
+            <input id="rb-meta-prob" type="number" class="input-text" value="50" min="35" max="80" step="1" />
+          </div>
+          <div class="field">
+            <label for="rb-max-hold">Time Barrier (nến, 0=tắt)</label>
+            <input id="rb-max-hold" type="number" class="input-text" value="0" min="0" max="200" step="4" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input id="rb-use-atr" type="checkbox" />
+          <span>Dùng SL/TP động theo ATR (tùy chọn)</span>
+        </label>
+
+        <div class="panel-header" style="margin-top:4px; margin-bottom:2px;">
           <h3 class="panel-title"><i data-lucide="shield-check"></i> Chi Phí &amp; Quản Trị Rủi Ro</h3>
         </div>
         <div class="grid-2">
@@ -140,6 +162,7 @@ export function mountRegimeBot(root, ctx) {
       </section>
 
       <section class="stack" aria-label="Kết quả Regime Bot">
+        <div id="rg-meta-summary" style="display:none;"></div>
         <div id="rg-kpi-strip" class="kpi-grid"></div>
 
         <div class="panel">
@@ -219,6 +242,29 @@ export function mountRegimeBot(root, ctx) {
     const dd = Math.abs(Number(m.max_drawdown_pct || 0));
     const sharpe = Number(m.sharpe_annual || 0);
     const cashCount = (data.policy_summary || []).filter((r) => r.selected_candidate_id === "CASH").length;
+
+    const metaSummaryEl = root.querySelector("#rg-meta-summary");
+    if (data.meta_labeling?.enabled) {
+      const diag = data.meta_labeling.diagnostics || {};
+      const nSamples = Number(diag.n_samples ?? 0);
+      const posRatePct = Number(diag.positive_rate ?? 0) * 100.0;
+      const blocked = Number(data.meta_labeling.blocked_oos_signals ?? 0);
+      const minProbPct = Number(data.meta_labeling.min_prob ?? 0.5) * 100.0;
+      const fitted = !!diag.is_fitted;
+      metaSummaryEl.style.display = "block";
+      metaSummaryEl.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-radius:10px; border:1px solid rgba(56,189,248,0.45); background:rgba(56,189,248,0.10); font-size:13px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge ${fitted ? "badge-pass" : "badge-warn"}">META-LABELING ML ${fitted ? "ĐÃ HUẤN LUYỆN" : "PASS-THROUGH"}</span>
+            <span>Mẫu Train: <strong>${nSamples}</strong> · Tỷ lệ thắng (Positive Rate): <strong>${fmtNum(posRatePct, 1)}%</strong> · Ngưỡng: <strong>≥ ${fmtNum(minProbPct, 0)}%</strong></span>
+          </div>
+          <span class="badge badge-info mono">Đã lọc bỏ ${blocked} tín hiệu OOS nhiễu</span>
+        </div>
+      `;
+    } else {
+      metaSummaryEl.style.display = "none";
+      metaSummaryEl.innerHTML = "";
+    }
 
     root.querySelector("#rg-kpi-strip").innerHTML = `
       <div class="kpi-card">
@@ -374,10 +420,17 @@ export function mountRegimeBot(root, ctx) {
     root.querySelector("#rg-objective").value = "COMPOSITE";
     root.querySelector("#rg-min-score").value = "0.0";
     root.querySelector("#rg-cash-gate").checked = true;
+    root.querySelector("#rb-meta-ml").checked = false;
+    root.querySelector("#rb-meta-prob").value = "50";
+    root.querySelector("#rb-use-atr").checked = false;
+    root.querySelector("#rb-max-hold").value = "0";
     root.querySelector("#rg-fee").value = "0.01";
     root.querySelector("#rg-slip").value = "0.01";
     root.querySelector("#rg-sl").value = "5";
     root.querySelector("#rg-tp").value = "12";
+    const metaSummaryEl = root.querySelector("#rg-meta-summary");
+    metaSummaryEl.style.display = "none";
+    metaSummaryEl.innerHTML = "";
     root.querySelector("#rg-kpi-strip").innerHTML = "";
     root.querySelector("#rg-ohlc-chart").innerHTML = `<div class="empty-state"><i data-lucide="cpu"></i><div>Nhấn <strong>Huấn Luyện IS &amp; Chạy Bot OOS</strong> để tự động học chiến lược tối ưu theo từng chế độ thị trường.</div></div>`;
     root.querySelector("#rg-heatmap-wrap").innerHTML = `<div class="empty-state">Chưa có ma trận huấn luyện.</div>`;
@@ -402,16 +455,24 @@ export function mountRegimeBot(root, ctx) {
       const tpPct = (parseFloat(root.querySelector("#rg-tp").value) || 0) / 100.0;
       const feeRate = (parseFloat(root.querySelector("#rg-fee").value) || 0) / 100.0;
       const slipRate = (parseFloat(root.querySelector("#rg-slip").value) || 0) / 100.0;
+      const enableMeta = root.querySelector("#rb-meta-ml").checked;
+      const metaMinProb = (parseFloat(root.querySelector("#rb-meta-prob").value) || 50) / 100.0;
+      const useAtr = root.querySelector("#rb-use-atr").checked;
+      const maxHoldBars = parseInt(root.querySelector("#rb-max-hold").value, 10) || 0;
       const payload = {
         dataset_id: ctx.state.datasetId,
         preset: root.querySelector("#rg-preset").value,
         train_ratio: (parseFloat(root.querySelector("#rg-split").value) || 60) / 100.0,
         transition_policy: root.querySelector("#rg-transition").value,
+        enable_meta_labeling: enableMeta,
+        meta_min_prob: metaMinProb,
         engine_config: {
           fee_rate: feeRate,
           slippage_rate: slipRate,
           stop_loss_pct: slPct > 0 ? slPct : null,
           take_profit_pct: tpPct > 0 ? tpPct : null,
+          use_atr_sl_tp: useAtr,
+          max_holding_bars: maxHoldBars > 0 ? maxHoldBars : null,
         },
         detector_config: {
           granularity: root.querySelector("#rg-granularity").value,
@@ -458,6 +519,8 @@ export function mountRegimeBot(root, ctx) {
       const tpPct = (parseFloat(root.querySelector("#rg-tp").value) || 0) / 100.0;
       const feeRate = (parseFloat(root.querySelector("#rg-fee").value) || 0) / 100.0;
       const slipRate = (parseFloat(root.querySelector("#rg-slip").value) || 0) / 100.0;
+      const useAtr = root.querySelector("#rb-use-atr").checked;
+      const maxHoldBars = parseInt(root.querySelector("#rb-max-hold").value, 10) || 0;
       const resp = await apiPost("/api/policies", {
         name: customName.trim() || defaultName,
         dataset_id: lastResult.dataset_id || ctx.state.datasetId,
@@ -469,6 +532,8 @@ export function mountRegimeBot(root, ctx) {
           slippage_rate: slipRate,
           stop_loss_pct: slPct > 0 ? slPct : null,
           take_profit_pct: tpPct > 0 ? tpPct : null,
+          use_atr_sl_tp: useAtr,
+          max_holding_bars: maxHoldBars > 0 ? maxHoldBars : null,
         },
         policy_map: lastResult.policy_map,
       });
