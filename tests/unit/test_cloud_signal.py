@@ -219,3 +219,66 @@ def test_cloud_signal_catches_recent_entry_within_35_min_when_wait(tmp_path: Pat
     assert out2["telegram_sent"] is False
     assert len(sent) == 1
 
+
+def test_cloud_signal_catches_recent_exit_short_within_35_min_when_wait(tmp_path: Path, monkeypatch) -> None:
+    """Recent EXIT_SHORT / EXIT_LONG within 35 min when action==WAIT must alert Telegram once."""
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    fake_scan = {
+        "signal": {
+            "action": "WAIT",
+            "action_label": "CHỜ TÍN HIỆU",
+            "bar_time": "2026-12-22T13:15:00+00:00",
+            "bar_close": 3660.0,
+            "regime": "SIDEWAYS_RANGE",
+            "strategy_name": "rsi_bollinger_range",
+            "explanation": "Đang chờ.",
+            "trade_plan": None,
+            "open_position": None,
+            "analysis": {"indicators": {}, "conclusion": "Đang chờ."},
+        },
+        "recent_signals": [
+            {
+                "time": "2026-12-22T13:00:00+00:00",
+                "signal_type": "EXIT_SHORT",
+                "price": 3661.5,
+                "regime": "SIDEWAYS_RANGE",
+                "strategy": "rsi_bollinger_range",
+            }
+        ],
+        "news_guard": {"status": "CLEAR", "message": "An toàn tin tức."},
+    }
+    monkeypatch.setattr(QuantWebAdapter, "scan_live_signal", lambda self, payload: fake_scan)
+
+    n = 25
+    times = pd.date_range("2026-12-22 07:15", periods=n, freq="15min", tz="UTC")
+    df = pd.DataFrame(
+        {
+            "time": times,
+            "open": [3660.0] * n,
+            "high": [3665.0] * n,
+            "low": [3655.0] * n,
+            "close": [3660.0] * n,
+            "volume": [1000.0] * n,
+        }
+    )
+
+    sent: list[dict] = []
+    state_file = tmp_path / "exit_state.json"
+    out = run_cloud_signal_scan(
+        mode="SINGLE_STRATEGY",
+        strategy_name="rsi_bollinger_range",
+        enable_news_guard=False,
+        telegram_bot_token="123:TEST",
+        telegram_chat_id="999999",
+        notify_all=False,
+        state_path=state_file,
+        ohlcv_override=df,
+        telegram_poster=lambda u, b: (sent.append(b), {"ok": True})[1],
+    )
+    assert out["telegram_sent"] is True
+    assert len(sent) == 1
+    assert "EXIT_SHORT" in sent[0]["text"]
+    assert "THOÁT LỆNH" in sent[0]["text"]
+
+

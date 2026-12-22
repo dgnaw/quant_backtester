@@ -206,6 +206,16 @@ def format_telegram_signal_message(scan_result: dict[str, Any], *, source_label:
             lines.append(f"✅ <b>TP ({tp_pct:.2f}%):</b> <code>{tp_px:.2f}</code> (±{plan.get('tp_distance', 0):.2f})")
         if rr is not None:
             lines.append(f"⚖️ <b>R:R:</b> <code>1 : {rr:.2f}</code>")
+    elif action == "EXIT":
+        closed = sig.get("last_closed_trade") or {}
+        if isinstance(closed, dict) and closed.get("exit_price") is not None:
+            lines.append("")
+            lines.append(
+                f"🚪 <b>Đóng lệnh {html.escape(str(closed.get('side', '')))}:</b> "
+                f"Entry <code>{float(closed.get('entry_price', 0)):.2f}</code> → "
+                f"Exit <code>{float(closed.get('exit_price', 0)):.2f}</code> "
+                f"(<code>{float(closed.get('return_pct', 0)):+.2f}%</code> · {html.escape(str(closed.get('exit_reason', 'EXIT')))})"
+            )
 
     if ind:
         lines.append("")
@@ -380,10 +390,23 @@ def run_cloud_signal_scan(
                     fresh_hold_entry = True
                     alert_key = f"{open_pos['entry_time']}|{action}"
             elif action == "WAIT":
-                # Check if an entry signal fired 1-2 bars ago while cron was delayed
+                # Check if an entry OR exit signal fired 1-2 bars ago while cron was delayed
                 for rs in result.get("recent_signals") or []:
                     st = str(rs.get("signal_type") or "").upper()
-                    if st not in {"BUY", "LONG", "ENTER_LONG", "SELL", "SHORT", "ENTER_SHORT"}:
+                    if st not in {
+                        "BUY",
+                        "LONG",
+                        "ENTER_LONG",
+                        "SELL",
+                        "SHORT",
+                        "ENTER_SHORT",
+                        "EXIT",
+                        "EXIT_LONG",
+                        "EXIT_SHORT",
+                        "CLOSE",
+                        "CLOSE_LONG",
+                        "CLOSE_SHORT",
+                    }:
                         continue
                     rt = datetime.fromisoformat(str(rs.get("time") or "").replace("Z", "+00:00"))
                     age_min = (bt - rt).total_seconds() / 60.0
@@ -402,12 +425,19 @@ def run_cloud_signal_scan(
     msg_text = format_telegram_signal_message(result, source_label=data_source)
     if catchup_signal is not None and action == "WAIT":
         cs_type = str(catchup_signal.get("signal_type") or "").upper()
-        cs_icon = "🟢" if cs_type in {"BUY", "LONG", "ENTER_LONG"} else "🔴"
-        msg_text = (
-            f"{cs_icon} <b>TÍN HIỆU MỚI (CATCH-UP): {cs_type} @ {float(catchup_signal.get('price', 0)):.2f}</b>\n"
-            f"⏱ Nến phát tín hiệu: <code>{str(catchup_signal.get('time', ''))[:19].replace('T', ' ')} UTC</code>\n\n"
-            + msg_text
-        )
+        if "EXIT" in cs_type or "CLOSE" in cs_type:
+            msg_text = (
+                f"🔵 <b>THOÁT LỆNH NGAY (CATCH-UP): {cs_type} @ {float(catchup_signal.get('price', 0)):.2f}</b>\n"
+                f"⏱ Nến phát tín hiệu thoát: <code>{str(catchup_signal.get('time', ''))[:19].replace('T', ' ')} UTC</code>\n\n"
+                + msg_text
+            )
+        else:
+            cs_icon = "🟢" if cs_type in {"BUY", "LONG", "ENTER_LONG"} else "🔴"
+            msg_text = (
+                f"{cs_icon} <b>TÍN HIỆU MỚI (CATCH-UP): {cs_type} @ {float(catchup_signal.get('price', 0)):.2f}</b>\n"
+                f"⏱ Nến phát tín hiệu: <code>{str(catchup_signal.get('time', ''))[:19].replace('T', ' ')} UTC</code>\n\n"
+                + msg_text
+            )
 
     if should_notify and str(telegram_bot_token or "").strip() and str(telegram_chat_id or "").strip():
         try:

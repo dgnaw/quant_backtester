@@ -1198,6 +1198,30 @@ class QuantWebAdapter:
                 "unrealized_pnl_pct": round(op_pnl_pct, 4),
             }
 
+        # Inspect the most recent closed trade (to catch Strategy Exit / SL / TP / Time Barrier on latest bar)
+        last_closed_trade: dict[str, Any] | None = None
+        if isinstance(res.trades, pd.DataFrame) and not res.trades.empty:
+            lt = res.trades.iloc[-1].to_dict()
+            lt_exit_idx = lt.get("exit_bar_index")
+            lt_side = str(lt.get("direction") or lt.get("side") or "LONG").upper()
+            lt_reason = str(lt.get("exit_reason") or lt.get("reason") or "STRATEGY_EXIT").upper()
+            lt_exit_time = pd.Timestamp(lt["exit_time"]).isoformat() if pd.notna(lt.get("exit_time")) else None
+            lt_entry_px = float(lt.get("entry_price") or 0.0)
+            lt_exit_px = float(lt.get("exit_price") or last_close)
+            lt_ret_pct = float(lt.get("return_pct") or 0.0)
+            if lt_exit_idx is not None and int(lt_exit_idx) >= last_idx - 1:
+                last_closed_trade = {
+                    "side": lt_side,
+                    "exit_signal_type": f"EXIT_{lt_side}",
+                    "exit_reason": lt_reason,
+                    "exit_bar_index": int(lt_exit_idx),
+                    "exit_time": lt_exit_time,
+                    "entry_price": round(lt_entry_px, 6),
+                    "exit_price": round(lt_exit_px, 6),
+                    "return_pct": round(lt_ret_pct, 4),
+                    "net_pnl": round(float(lt.get("net_pnl") or 0.0), 4),
+                }
+
         # Determine actionable signal right now (latest closed bar)
         last_bar_sigs = [s for s in emitted_signals if s["bar_index"] == last_idx]
         last_sig = last_bar_sigs[-1] if last_bar_sigs else None
@@ -1205,6 +1229,7 @@ class QuantWebAdapter:
         action = "WAIT"
         action_label = "CHỜ TÍN HIỆU (ĐANG QUÉT)"
         direction = "FLAT"
+        exit_signal_type: str | None = None
         explanation = f"Thị trường ở chế độ {last_regime}. Chiến lược {active_strategy_name} chưa phát tín hiệu vào lệnh tại nến đóng gần nhất."
 
         if last_sig is not None:
@@ -1221,9 +1246,15 @@ class QuantWebAdapter:
                 explanation = f"Tín hiệu BÁN mới vừa kích hoạt tại nến đóng {last_time_iso} bởi {last_sig['strategy']} trong chế độ {last_regime}."
             elif last_sig["is_exit"] or "EXIT" in st_name or "CLOSE" in st_name:
                 action = "EXIT"
-                action_label = "ĐÓNG VỊ THẾ ĐANG GIỮ"
+                exit_signal_type = st_name if st_name in {"EXIT_LONG", "EXIT_SHORT"} else "EXIT"
+                if exit_signal_type == "EXIT_LONG":
+                    action_label = "ĐÓNG LỆNH MUA (EXIT_LONG)"
+                elif exit_signal_type == "EXIT_SHORT":
+                    action_label = "ĐÓNG LỆNH BÁN (EXIT_SHORT)"
+                else:
+                    action_label = "ĐÓNG VỊ THẾ ĐANG GIỮ (EXIT)"
                 direction = "FLAT"
-                explanation = f"Tín hiệu THOÁT LỆNH ({st_name}) vừa kích hoạt tại nến đóng {last_time_iso}."
+                explanation = f"Tín hiệu THOÁT LỆNH ({exit_signal_type}) vừa kích hoạt tại nến đóng {last_time_iso}."
         elif open_pos_info is not None:
             direction = open_pos_info["side"]
             action = "HOLD_LONG" if direction == "LONG" else "HOLD_SHORT"
@@ -1231,6 +1262,18 @@ class QuantWebAdapter:
             explanation = (
                 f"Đang có vị thế {direction} mở từ {open_pos_info['entry_price']:.2f} "
                 f"(lãi/lỗ tạm tính {open_pos_info['unrealized_pnl_pct']:+.2f}%). Tiếp tục giữ theo SL/TP hoặc chờ tín hiệu thoát."
+            )
+        elif last_closed_trade is not None and last_closed_trade["exit_bar_index"] == last_idx:
+            # Position just closed on the latest closed bar (STRATEGY_EXIT / TP / SL / TIME_BARRIER)
+            action = "EXIT"
+            exit_signal_type = last_closed_trade["exit_signal_type"]
+            side_vn = "MUA" if last_closed_trade["side"] == "LONG" else "BÁN"
+            action_label = f"ĐÓNG LỆNH {side_vn} ({exit_signal_type} · {last_closed_trade['exit_reason']})"
+            direction = "FLAT"
+            explanation = (
+                f"Vị thế {last_closed_trade['side']} (mở tại {last_closed_trade['entry_price']:.2f}) vừa đóng tại "
+                f"{last_closed_trade['exit_price']:.2f} do {last_closed_trade['exit_reason']} "
+                f"(PnL {last_closed_trade['return_pct']:+.2f}%). Hãy đóng lệnh tương ứng để tránh gồng tiếp."
             )
         elif active_candidate == "CASH":
             action = "CASH"
@@ -1415,6 +1458,8 @@ class QuantWebAdapter:
                     "candidate_id": active_candidate,
                     "strategy_name": active_strategy_name,
                     "policy_reason": policy_reason,
+                    "exit_signal_type": exit_signal_type,
+                    "last_closed_trade": last_closed_trade,
                     "trade_plan": trade_plan,
                     "open_position": open_pos_info,
                     "meta_labeling": meta_labeling_sig,
@@ -1721,21 +1766,35 @@ class QuantWebAdapter:
         action = str(sig.get("action") or "WAIT").upper()
         bar_time = str(sig.get("bar_time") or "")
         open_pos = sig.get("open_position") or None
-        alert_key = f"{bar_time}|{action}"
+        exit_sig_type = str(sig.get("exit_signal_type") or "").upper()
+        alert_key = f"{bar_time}|{exit_sig_type or action}"
         fresh_hold = False
+        catchup_exit: dict[str, Any] | None = None
 
-        if action in {"HOLD_LONG", "HOLD_SHORT"} and isinstance(open_pos, dict) and open_pos.get("entry_time") and bar_time:
+        if bar_time:
             try:
                 bt = pd.Timestamp(bar_time)
-                et = pd.Timestamp(open_pos["entry_time"])
-                age_min = (bt - et).total_seconds() / 60.0
-                if 0.0 <= age_min <= 20.0:
-                    fresh_hold = True
-                    alert_key = f"{open_pos['entry_time']}|{action}"
+                if action in {"HOLD_LONG", "HOLD_SHORT"} and isinstance(open_pos, dict) and open_pos.get("entry_time"):
+                    et = pd.Timestamp(open_pos["entry_time"])
+                    age_min = (bt - et).total_seconds() / 60.0
+                    if 0.0 <= age_min <= 20.0:
+                        fresh_hold = True
+                        alert_key = f"{open_pos['entry_time']}|{action}"
+                elif action == "WAIT":
+                    for rs in scan_result.get("recent_signals") or []:
+                        st = str(rs.get("signal_type") or "").upper()
+                        if st not in {"EXIT", "EXIT_LONG", "EXIT_SHORT", "CLOSE", "CLOSE_LONG", "CLOSE_SHORT"}:
+                            continue
+                        rt = pd.Timestamp(rs.get("time"))
+                        age_min = (bt - rt).total_seconds() / 60.0
+                        if 0.0 <= age_min <= 20.0:
+                            catchup_exit = rs
+                            alert_key = f"{rs.get('time')}|{st}"
+                            break
             except Exception:
                 pass
 
-        if not (action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"} or fresh_hold):
+        if not (action in {"BUY", "SELL", "EXIT", "NEWS_GUARD"} or fresh_hold or catchup_exit is not None):
             return {"sent": False, "error": None}
 
         st_path = self._telegram_state_path()
@@ -1753,6 +1812,13 @@ class QuantWebAdapter:
                 scan_result,
                 source_label=f"Web MT5 · {scan_result.get('dataset_id', 'XAUUSD')}",
             )
+            if catchup_exit is not None and action == "WAIT":
+                ex_type = str(catchup_exit.get("signal_type") or "EXIT").upper()
+                msg = (
+                    f"🔵 <b>THOÁT LỆNH NGAY: {ex_type} @ {float(catchup_exit.get('price', 0)):.2f}</b>\n"
+                    f"⏱ Nến phát tín hiệu thoát: <code>{str(catchup_exit.get('time', ''))[:19].replace('T', ' ')} UTC</code>\n\n"
+                    + msg
+                )
             send_telegram_message(bot_token=tok, chat_id=cid, text=msg)
             st_path.parent.mkdir(parents=True, exist_ok=True)
             st_path.write_text(
