@@ -639,4 +639,188 @@ def test_regime_meta_labeling_atr_and_live_signal_vault_integration(tmp_path) ->
     assert any(r["title"] == "Bộ lọc Meta-Labeling ML" for r in sig["analysis"]["reasons"])
 
 
+def test_auto_bot_api_lifecycle(tmp_path) -> None:
+    from quant_backtester.web.service_adapter import QuantWebAdapter
+
+    news_dir = tmp_path / "news"
+    news_dir.mkdir(parents=True, exist_ok=True)
+    (news_dir / "xauusd_news_cache.json").write_text(
+        '{"fetched_unix": 9999999999, "fetched_at": "test", "calendar_events": [], "headlines": []}',
+        encoding="utf-8",
+    )
+
+    adapter = QuantWebAdapter(
+        history_dir=tmp_path / "hist",
+        policies_dir=tmp_path / "policies",
+        news_dir=news_dir,
+        bot_dir=tmp_path / "bot",
+    )
+    app = create_app(adapter=adapter)
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    try:
+        # 0. SPA shell includes Auto-Bot tab & nav pill
+        r_home = client.get("/")
+        assert r_home.status_code == 200
+        assert b'data-route="auto-bot"' in r_home.data
+        assert b'id="bot-nav-pill"' in r_home.data
+
+        # 1. GET default config
+        r_cfg = client.get("/api/bot/config")
+        assert r_cfg.status_code == 200
+        cfg = r_cfg.get_json()["config"]
+        assert cfg["mode"] == "PAPER"
+        assert cfg["mt5_symbol"] == "XAUUSDc"
+        assert cfg["safety"]["fixed_lot"] == 0.01
+        assert cfg["safety"]["magic_number"] == 202612
+
+        # 2. POST invalid config -> 400
+        r_bad_cfg = client.post("/api/bot/config", json={"mode": "INVALID_MODE"})
+        assert r_bad_cfg.status_code == 400
+        assert r_bad_cfg.get_json()["ok"] is False
+
+        # 3. LIVE mode without 2-step confirmation cannot start -> 400
+        r_live_cfg = client.post(
+            "/api/bot/config",
+            json={"mode": "LIVE", "safety": {"allow_live_real_money": False}},
+        )
+        assert r_live_cfg.status_code == 200
+        r_live_start = client.post("/api/bot/start")
+        assert r_live_start.status_code == 400
+        assert r_live_start.get_json()["ok"] is False
+
+        # 4. Save valid PAPER config targeting offline synthetic dataset
+        r_save = client.post(
+            "/api/bot/config",
+            json={
+                "mode": "PAPER",
+                "dataset_id": "synthetic_multi_regime_360",
+                "mt5_symbol": "XAUUSDc",
+                "sl_pct": 0.0045,
+                "tp_pct": 0.011,
+                "poll_interval_sec": 3600,
+                "enable_news_guard": False,
+                "notify_telegram": False,
+                "safety": {
+                    "fixed_lot": 0.02,
+                    "max_daily_trades": 4,
+                    "no_chase_on_start": False,
+                    "allow_live_real_money": False,
+                },
+            },
+        )
+        assert r_save.status_code == 200
+        saved_cfg = r_save.get_json()["config"]
+        assert saved_cfg["mode"] == "PAPER"
+        assert saved_cfg["dataset_id"] == "synthetic_multi_regime_360"
+        assert saved_cfg["safety"]["fixed_lot"] == 0.02
+
+        # 5. GET status & health
+        r_st = client.get("/api/bot/status")
+        assert r_st.status_code == 200
+        st = r_st.get_json()["data"]
+        assert st["running"] is False
+        assert st["mode"] == "PAPER"
+        assert st["account"]["ok"] is True
+        assert st["account"]["currency"] == "USC"
+        assert st["account"]["balance"] == 1000.0
+        assert st["account"]["balance_usd_equiv"] == 10.0
+
+        r_health = client.get("/api/bot/health")
+        assert r_health.status_code == 200
+        hdata = r_health.get_json()["data"]
+        assert "mt5_available" in hdata
+        assert "execution_mode" in hdata
+
+        # 6. POST run-once (deterministic single tick in PAPER mode)
+        r_once = client.post("/api/bot/run-once")
+        assert r_once.status_code == 200
+        once_data = r_once.get_json()["data"]
+        assert once_data["ok"] is True
+        assert once_data["mode"] == "PAPER"
+        assert once_data["signal_action"] in {
+            "BUY",
+            "SELL",
+            "EXIT",
+            "HOLD_LONG",
+            "HOLD_SHORT",
+            "WAIT",
+            "CASH",
+        }
+        assert "action_taken" in once_data
+
+        # 7. POST start -> running=True, and mode switch while running is rejected (400)
+        r_start = client.post("/api/bot/start")
+        assert r_start.status_code == 200
+        start_data = r_start.get_json()["data"]
+        assert start_data["ok"] is True
+        assert start_data["status"]["running"] is True
+
+        r_switch_err = client.post("/api/bot/config", json={"mode": "DEMO"})
+        assert r_switch_err.status_code == 400
+
+        # Ensure an open paper position exists so soft-stop arms cleanly
+        broker = adapter.bot._get_broker()
+        if not broker.get_open_positions(saved_cfg["safety"]["magic_number"]):
+            order_res = broker.submit_live_order(
+                {
+                    "side": "LONG",
+                    "symbol": "XAUUSDc",
+                    "volume": 0.02,
+                    "price": 3000.0,
+                    "sl": 2986.5,
+                    "tp": 3033.0,
+                    "magic": saved_cfg["safety"]["magic_number"],
+                }
+            )
+            assert order_res["ok"] is True
+
+        # 8. Soft-stop waits while position is open
+        r_soft = client.post("/api/bot/stop", json={"soft": True})
+        assert r_soft.status_code == 200
+        soft_data = r_soft.get_json()["data"]
+        assert soft_data["stopping_soft"] is True
+        assert soft_data["status"]["running"] is True
+        assert soft_data["status"]["stopping_soft"] is True
+
+        # 9. Immediate stop terminates runner cleanly
+        r_stop = client.post("/api/bot/stop", json={"soft": False})
+        assert r_stop.status_code == 200
+        stop_data = r_stop.get_json()["data"]
+        assert stop_data["stopping_soft"] is False
+        assert stop_data["status"]["running"] is False
+
+        # 10. Kill-switch closes open bot positions and halts bot
+        r_kill = client.post("/api/bot/kill-switch", json={"reason": "TEST_EMERGENCY"})
+        assert r_kill.status_code == 200
+        kill_data = r_kill.get_json()["data"]
+        assert kill_data["ok"] is True
+        assert kill_data["reason"] == "TEST_EMERGENCY"
+        assert len(kill_data["closed_positions"]) >= 1
+        assert kill_data["status"]["running"] is False
+        assert kill_data["status"]["kill_switch_active"] is True
+        assert len(kill_data["status"]["open_positions"]) == 0
+
+        # 11. GET logs & trades
+        r_logs = client.get("/api/bot/logs?limit=25")
+        assert r_logs.status_code == 200
+        logs = r_logs.get_json()["logs"]
+        events = {entry["event"] for entry in logs}
+        assert "CONFIG_SAVED" in events
+        assert "BOT_STARTED" in events
+        assert "BOT_SOFT_STOP_REQUESTED" in events
+        assert "BOT_STOPPED" in events
+        assert "KILL_SWITCH" in events
+
+        r_trades = client.get("/api/bot/trades?limit=25")
+        assert r_trades.status_code == 200
+        trades = r_trades.get_json()["trades"]
+        assert len(trades) >= 1
+        assert any(t["reason"] == "TEST_EMERGENCY" for t in trades)
+    finally:
+        adapter.bot.stop(soft=False)
+
+
+
 

@@ -1,0 +1,2180 @@
+{
+  "run_id": "RUN-B3490263",
+  "run_type": "REGIME_BOT",
+  "title": "Regime Bot (core_7 / HOLD_UNTIL_EXIT) @ synthetic_multi_regime_360",
+  "created_at": "2026-12-20T14:44:01.351145+00:00",
+  "summary": {
+    "total_return_pct": 0.2523305686452426,
+    "sharpe_annual": 19.164899619100094,
+    "max_drawdown_pct": -0.26492451303892217,
+    "total_trades": 8,
+    "regimes_mapped": 3
+  },
+  "payload": {
+    "dataset_id": "synthetic_multi_regime_360",
+    "preset": "core_7",
+    "transition_policy": "HOLD_UNTIL_EXIT",
+    "train_bars": 144,
+    "oos_bars": 96,
+    "split_time": 1736640000,
+    "duration_ms": 4464.31,
+    "policy_map": {
+      "schema_version": "1.0",
+      "detector_config": {
+        "trend_window": 20,
+        "vol_window": 20,
+        "trend_threshold": 0.85,
+        "adx_period": 14,
+        "adx_trend_threshold": 20.0,
+        "use_adx_confirmation": true,
+        "vol_threshold_method": "ROLLING_MEDIAN",
+        "vol_threshold_window": 100,
+        "vol_percentile": 0.5,
+        "fixed_vol_threshold": null,
+        "min_vol_history": 10,
+        "min_confirm_bars": 2,
+        "granularity": "TREND_ONLY"
+      },
+      "candidates": [
+        {
+          "candidate_id": "trend_ema",
+          "strategy_name": "ema_trend",
+          "params": {
+            "fast_period": 12,
+            "slow_period": 36,
+            "adx_threshold": 18.0
+          },
+          "family": "TREND"
+        },
+        {
+          "candidate_id": "range_rsi_bb",
+          "strategy_name": "rsi_bollinger_range",
+          "params": {
+            "window": 20,
+            "std_multiplier": 1.8,
+            "adx_max_threshold": 28.0
+          },
+          "family": "RANGE"
+        },
+        {
+          "candidate_id": "momentum_macd",
+          "strategy_name": "macd_momentum",
+          "params": {
+            "fast_period": 10,
+            "slow_period": 24,
+            "roc_threshold": 0.2
+          },
+          "family": "MOMENTUM"
+        },
+        {
+          "candidate_id": "breakout_atr_vol",
+          "strategy_name": "atr_volume_breakout",
+          "params": {
+            "lookback_period": 16,
+            "min_candle_atr": 1.0,
+            "min_volume_ratio": 1.0
+          },
+          "family": "BREAKOUT"
+        },
+        {
+          "candidate_id": "pullback_ema_rsi",
+          "strategy_name": "ema_rsi_pullback",
+          "params": {
+            "fast_period": 12,
+            "slow_period": 36,
+            "rsi_period": 3,
+            "adx_min_threshold": 15.0
+          },
+          "family": "PULLBACK"
+        },
+        {
+          "candidate_id": "gap_fade",
+          "strategy_name": "gap_fade",
+          "params": {
+            "atr_period": 14,
+            "min_gap_atr": 0.4,
+            "max_gap_atr": 3.0
+          },
+          "family": "GAP"
+        },
+        {
+          "candidate_id": "scalp_vwap_ema",
+          "strategy_name": "vwap_ema_scalper",
+          "params": {
+            "vwap_period": 16,
+            "fast_period": 5,
+            "slow_period": 13,
+            "min_atr_pct": 0.0003
+          },
+          "family": "SCALPING"
+        }
+      ],
+      "policy_by_regime": {
+        "BEAR_TREND": {
+          "regime": "BEAR_TREND",
+          "selected_candidate_id": "scalp_vwap_ema",
+          "strategy_name": "vwap_ema_scalper",
+          "strategy_params": {
+            "vwap_period": 16,
+            "fast_period": 5,
+            "slow_period": 13,
+            "min_atr_pct": 0.0003
+          },
+          "family": "SCALPING",
+          "score": 2.8514676398471033,
+          "train_trades": 15,
+          "train_return_pct": 0.9349953657020293,
+          "train_profit_factor": 5.094604543406212,
+          "train_max_drawdown_pct": -0.16705545170985214,
+          "reason": "SELECTED_IN_SAMPLE"
+        },
+        "BULL_TREND": {
+          "regime": "BULL_TREND",
+          "selected_candidate_id": "momentum_macd",
+          "strategy_name": "macd_momentum",
+          "strategy_params": {
+            "fast_period": 10,
+            "slow_period": 24,
+            "roc_threshold": 0.2
+          },
+          "family": "MOMENTUM",
+          "score": 1.664888641157032,
+          "train_trades": 3,
+          "train_return_pct": 0.1995748256784058,
+          "train_profit_factor": 4.072657201028808,
+          "train_max_drawdown_pct": -0.1420295700715557,
+          "reason": "SELECTED_IN_SAMPLE"
+        },
+        "SIDEWAYS_RANGE": {
+          "regime": "SIDEWAYS_RANGE",
+          "selected_candidate_id": "scalp_vwap_ema",
+          "strategy_name": "vwap_ema_scalper",
+          "strategy_params": {
+            "vwap_period": 16,
+            "fast_period": 5,
+            "slow_period": 13,
+            "min_atr_pct": 0.0003
+          },
+          "family": "SCALPING",
+          "score": 1.255171940806942,
+          "train_trades": 2,
+          "train_return_pct": 0.257166974198908,
+          "train_profit_factor": 0.0,
+          "train_max_drawdown_pct": -0.0039900667839321,
+          "reason": "SELECTED_IN_SAMPLE"
+        }
+      },
+      "metadata": {
+        "train_bars": 144,
+        "train_start": "2025-01-06 00:00:00+00:00",
+        "train_end": "2025-01-11 23:00:00+00:00",
+        "objective": "COMPOSITE",
+        "min_trades_per_regime": 1,
+        "min_score_to_trade": -50.0
+      }
+    },
+    "policy_summary": [
+      {
+        "regime": "BEAR_TREND",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": 2.8515,
+        "reason": "SELECTED_IN_SAMPLE",
+        "candidate_scores": {
+          "trend_ema": 0.0,
+          "range_rsi_bb": 0.0,
+          "momentum_macd": 1.2893,
+          "breakout_atr_vol": 1.9398,
+          "pullback_ema_rsi": -0.1476,
+          "gap_fade": 0.0,
+          "scalp_vwap_ema": 2.8515
+        }
+      },
+      {
+        "regime": "BULL_TREND",
+        "selected_candidate_id": "momentum_macd",
+        "strategy_name": "macd_momentum",
+        "score": 1.6649,
+        "reason": "SELECTED_IN_SAMPLE",
+        "candidate_scores": {
+          "trend_ema": 1.226,
+          "range_rsi_bb": 0.0,
+          "momentum_macd": 1.6649,
+          "breakout_atr_vol": 1.1293,
+          "pullback_ema_rsi": 1.084,
+          "gap_fade": 0.0,
+          "scalp_vwap_ema": 0.1068
+        }
+      },
+      {
+        "regime": "SIDEWAYS_RANGE",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": 1.2552,
+        "reason": "SELECTED_IN_SAMPLE",
+        "candidate_scores": {
+          "trend_ema": 0.2041,
+          "range_rsi_bb": 0.0,
+          "momentum_macd": -0.006,
+          "breakout_atr_vol": 1.0805,
+          "pullback_ema_rsi": -0.2307,
+          "gap_fade": 0.0,
+          "scalp_vwap_ema": 1.2552
+        }
+      }
+    ],
+    "candidate_ids": [
+      "trend_ema",
+      "range_rsi_bb",
+      "momentum_macd",
+      "breakout_atr_vol",
+      "pullback_ema_rsi",
+      "gap_fade",
+      "scalp_vwap_ema"
+    ],
+    "meta_labeling": {
+      "enabled": false
+    },
+    "oos_metrics": {
+      "initial_balance": 10000.0,
+      "final_equity": 10025.233056864525,
+      "total_return_pct": 0.2523305686452426,
+      "max_drawdown_pct": -0.26492451303892217,
+      "sharpe_annual": 19.164899619100094,
+      "total_trades": 8,
+      "wins": 1,
+      "losses": 7,
+      "win_rate_pct": 12.5,
+      "profit_factor": 2.030265203098355,
+      "expectancy_cash_per_trade": 3.1541321080656926,
+      "final_balance": 10025.233056864525,
+      "total_deposits": 0.0,
+      "total_withdrawals": 0.0,
+      "net_external_cash_flow": 0.0,
+      "net_trading_profit": 25.23305686452477,
+      "accounting_reconciled": true,
+      "twr_total_return_pct": 0.252330568645176,
+      "cagr_pct": 88.71582553247647,
+      "bars_per_year": 24192,
+      "risk_free_rate_annual": 0.0,
+      "volatility_annual": 0.033166080964767856,
+      "downside_deviation_annual": 0.016966028637861348,
+      "sharpe_is_valid": true,
+      "sortino_annual": 37.46454907132858,
+      "calmar_ratio": 334.87209059979483,
+      "return_skewness": 1.3658312820029774,
+      "return_kurtosis": 4.28997926130045,
+      "return_excess_kurtosis": 4.28997926130045,
+      "tail_ratio": 1.4025242554362272,
+      "max_drawdown_depth_pct": 0.26492451303892217,
+      "max_drawdown_amount": 26.629848854310694,
+      "avg_drawdown_pct": -0.07798251001375452,
+      "avg_episode_drawdown_pct": -0.07477009458438655,
+      "max_drawdown_duration_bars": 48,
+      "max_drawdown_duration_time": "2 days 00:00:00",
+      "ulcer_index": 0.11484481355561317,
+      "recovery_factor": 0.9475478814232992,
+      "drawdown_episodes_count": 5,
+      "breakevens": 0,
+      "loss_rate_pct": 87.5,
+      "breakeven_rate_pct": 0.0,
+      "gross_profit_factor": 2.3302618727386593,
+      "avg_win": 49.724864205626865,
+      "avg_loss": -3.498829620157332,
+      "payoff_ratio": 14.211856421688486,
+      "largest_win": 49.724864205626865,
+      "largest_loss": -6.793205595088259,
+      "max_consecutive_wins": 1,
+      "max_consecutive_losses": 7,
+      "total_gross_pnl": 28.625263937217824,
+      "total_net_pnl": 25.23305686452554,
+      "total_fees": 3.392207072692278,
+      "total_slippage_cost": 3.3922073928670216,
+      "cost_drag": 3.3922070726922833,
+      "cost_drag_pct": 11.850395790698103,
+      "valid_r_trades": 8,
+      "r_coverage_pct": 100.0,
+      "average_r": -0.041198223449151694,
+      "expectancy_r": -0.041198223449151694,
+      "r_win_avg": 3.276947449682866,
+      "r_loss_avg": -0.5152190338965827,
+      "sqn": -0.08540169307712484,
+      "empirical_r_multiple": 0.9014820527110607,
+      "sqn_cash_proxy": 0.47212347222788237,
+      "long_trades": 6,
+      "short_trades": 2,
+      "long_win_rate_pct": 16.666666666666664,
+      "short_win_rate_pct": 0.0,
+      "long_net_pnl": 35.303949903915,
+      "short_net_pnl": -10.070893039389452,
+      "avg_holding_bars": 6.125,
+      "avg_winner_holding_bars": 20.0,
+      "avg_loser_holding_bars": 4.142857142857143,
+      "benchmark_total_return_pct": null,
+      "benchmark_cagr_pct": null,
+      "benchmark_max_drawdown_pct": null,
+      "benchmark_sharpe_annual": null,
+      "benchmark_volatility_annual": null,
+      "active_return_pct": null,
+      "beta": null,
+      "alpha_annual_pct": null,
+      "tracking_error_annual": null,
+      "information_ratio": null,
+      "up_capture_pct": null,
+      "down_capture_pct": null,
+      "evaluation_bars": 96,
+      "evaluation_return_observations": 96,
+      "anchor_equity": 10000.0
+    },
+    "equity_series": [
+      {
+        "time": 1736640000,
+        "value": 10000.0
+      },
+      {
+        "time": 1736643600,
+        "value": 10000.0
+      },
+      {
+        "time": 1736647200,
+        "value": 10000.0
+      },
+      {
+        "time": 1736650800,
+        "value": 10002.2646
+      },
+      {
+        "time": 1736654400,
+        "value": 10005.6105
+      },
+      {
+        "time": 1736658000,
+        "value": 10007.9413
+      },
+      {
+        "time": 1736661600,
+        "value": 10010.0916
+      },
+      {
+        "time": 1736665200,
+        "value": 10009.7883
+      },
+      {
+        "time": 1736668800,
+        "value": 10013.0143
+      },
+      {
+        "time": 1736672400,
+        "value": 10014.8336
+      },
+      {
+        "time": 1736676000,
+        "value": 10024.1003
+      },
+      {
+        "time": 1736679600,
+        "value": 10031.5997
+      },
+      {
+        "time": 1736683200,
+        "value": 10035.0616
+      },
+      {
+        "time": 1736686800,
+        "value": 10034.6172
+      },
+      {
+        "time": 1736690400,
+        "value": 10032.985
+      },
+      {
+        "time": 1736694000,
+        "value": 10039.1849
+      },
+      {
+        "time": 1736697600,
+        "value": 10042.2283
+      },
+      {
+        "time": 1736701200,
+        "value": 10046.0108
+      },
+      {
+        "time": 1736704800,
+        "value": 10042.2292
+      },
+      {
+        "time": 1736708400,
+        "value": 10047.5324
+      },
+      {
+        "time": 1736712000,
+        "value": 10051.2275
+      },
+      {
+        "time": 1736715600,
+        "value": 10049.602
+      },
+      {
+        "time": 1736719200,
+        "value": 10050.1488
+      },
+      {
+        "time": 1736722800,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736726400,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736730000,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736733600,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736737200,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736740800,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736744400,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736748000,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736751600,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736755200,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736758800,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736762400,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736766000,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736769600,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736773200,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736776800,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736780400,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736784000,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736787600,
+        "value": 10049.7249
+      },
+      {
+        "time": 1736791200,
+        "value": 10048.9928
+      },
+      {
+        "time": 1736794800,
+        "value": 10046.8712
+      },
+      {
+        "time": 1736798400,
+        "value": 10046.4472
+      },
+      {
+        "time": 1736802000,
+        "value": 10048.6821
+      },
+      {
+        "time": 1736805600,
+        "value": 10051.3527
+      },
+      {
+        "time": 1736809200,
+        "value": 10051.8629
+      },
+      {
+        "time": 1736812800,
+        "value": 10050.2573
+      },
+      {
+        "time": 1736816400,
+        "value": 10049.1823
+      },
+      {
+        "time": 1736820000,
+        "value": 10046.5121
+      },
+      {
+        "time": 1736823600,
+        "value": 10044.9009
+      },
+      {
+        "time": 1736827200,
+        "value": 10044.4763
+      },
+      {
+        "time": 1736830800,
+        "value": 10044.4763
+      },
+      {
+        "time": 1736834400,
+        "value": 10044.4763
+      },
+      {
+        "time": 1736838000,
+        "value": 10044.4763
+      },
+      {
+        "time": 1736841600,
+        "value": 10044.8219
+      },
+      {
+        "time": 1736845200,
+        "value": 10046.9883
+      },
+      {
+        "time": 1736848800,
+        "value": 10046.8175
+      },
+      {
+        "time": 1736852400,
+        "value": 10046.7426
+      },
+      {
+        "time": 1736856000,
+        "value": 10045.0719
+      },
+      {
+        "time": 1736859600,
+        "value": 10044.0068
+      },
+      {
+        "time": 1736863200,
+        "value": 10043.5817
+      },
+      {
+        "time": 1736866800,
+        "value": 10043.5817
+      },
+      {
+        "time": 1736870400,
+        "value": 10043.3671
+      },
+      {
+        "time": 1736874000,
+        "value": 10043.3453
+      },
+      {
+        "time": 1736877600,
+        "value": 10041.5854
+      },
+      {
+        "time": 1736881200,
+        "value": 10036.7885
+      },
+      {
+        "time": 1736884800,
+        "value": 10036.7885
+      },
+      {
+        "time": 1736888400,
+        "value": 10036.2323
+      },
+      {
+        "time": 1736892000,
+        "value": 10034.5871
+      },
+      {
+        "time": 1736895600,
+        "value": 10032.9721
+      },
+      {
+        "time": 1736899200,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736902800,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736906400,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736910000,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736913600,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736917200,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736920800,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736924400,
+        "value": 10032.5471
+      },
+      {
+        "time": 1736928000,
+        "value": 10034.022
+      },
+      {
+        "time": 1736931600,
+        "value": 10035.7381
+      },
+      {
+        "time": 1736935200,
+        "value": 10032.1979
+      },
+      {
+        "time": 1736938800,
+        "value": 10029.5578
+      },
+      {
+        "time": 1736942400,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736946000,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736949600,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736953200,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736956800,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736960400,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736964000,
+        "value": 10029.1333
+      },
+      {
+        "time": 1736967600,
+        "value": 10031.4027
+      },
+      {
+        "time": 1736971200,
+        "value": 10031.9457
+      },
+      {
+        "time": 1736974800,
+        "value": 10031.1488
+      },
+      {
+        "time": 1736978400,
+        "value": 10029.261
+      },
+      {
+        "time": 1736982000,
+        "value": 10025.2331
+      }
+    ],
+    "drawdown_series": [
+      {
+        "time": 1736640000,
+        "value": -0.0
+      },
+      {
+        "time": 1736643600,
+        "value": -0.0
+      },
+      {
+        "time": 1736647200,
+        "value": -0.0
+      },
+      {
+        "time": 1736650800,
+        "value": -0.0
+      },
+      {
+        "time": 1736654400,
+        "value": -0.0
+      },
+      {
+        "time": 1736658000,
+        "value": -0.0
+      },
+      {
+        "time": 1736661600,
+        "value": -0.0
+      },
+      {
+        "time": 1736665200,
+        "value": -0.003
+      },
+      {
+        "time": 1736668800,
+        "value": -0.0
+      },
+      {
+        "time": 1736672400,
+        "value": -0.0
+      },
+      {
+        "time": 1736676000,
+        "value": -0.0
+      },
+      {
+        "time": 1736679600,
+        "value": -0.0
+      },
+      {
+        "time": 1736683200,
+        "value": -0.0
+      },
+      {
+        "time": 1736686800,
+        "value": -0.0044
+      },
+      {
+        "time": 1736690400,
+        "value": -0.0207
+      },
+      {
+        "time": 1736694000,
+        "value": -0.0
+      },
+      {
+        "time": 1736697600,
+        "value": -0.0
+      },
+      {
+        "time": 1736701200,
+        "value": -0.0
+      },
+      {
+        "time": 1736704800,
+        "value": -0.0376
+      },
+      {
+        "time": 1736708400,
+        "value": -0.0
+      },
+      {
+        "time": 1736712000,
+        "value": -0.0
+      },
+      {
+        "time": 1736715600,
+        "value": -0.0162
+      },
+      {
+        "time": 1736719200,
+        "value": -0.0107
+      },
+      {
+        "time": 1736722800,
+        "value": -0.0149
+      },
+      {
+        "time": 1736726400,
+        "value": -0.0149
+      },
+      {
+        "time": 1736730000,
+        "value": -0.0149
+      },
+      {
+        "time": 1736733600,
+        "value": -0.0149
+      },
+      {
+        "time": 1736737200,
+        "value": -0.0149
+      },
+      {
+        "time": 1736740800,
+        "value": -0.0149
+      },
+      {
+        "time": 1736744400,
+        "value": -0.0149
+      },
+      {
+        "time": 1736748000,
+        "value": -0.0149
+      },
+      {
+        "time": 1736751600,
+        "value": -0.0149
+      },
+      {
+        "time": 1736755200,
+        "value": -0.0149
+      },
+      {
+        "time": 1736758800,
+        "value": -0.0149
+      },
+      {
+        "time": 1736762400,
+        "value": -0.0149
+      },
+      {
+        "time": 1736766000,
+        "value": -0.0149
+      },
+      {
+        "time": 1736769600,
+        "value": -0.0149
+      },
+      {
+        "time": 1736773200,
+        "value": -0.0149
+      },
+      {
+        "time": 1736776800,
+        "value": -0.0149
+      },
+      {
+        "time": 1736780400,
+        "value": -0.0149
+      },
+      {
+        "time": 1736784000,
+        "value": -0.0149
+      },
+      {
+        "time": 1736787600,
+        "value": -0.0149
+      },
+      {
+        "time": 1736791200,
+        "value": -0.0222
+      },
+      {
+        "time": 1736794800,
+        "value": -0.0433
+      },
+      {
+        "time": 1736798400,
+        "value": -0.0476
+      },
+      {
+        "time": 1736802000,
+        "value": -0.0253
+      },
+      {
+        "time": 1736805600,
+        "value": -0.0
+      },
+      {
+        "time": 1736809200,
+        "value": -0.0
+      },
+      {
+        "time": 1736812800,
+        "value": -0.016
+      },
+      {
+        "time": 1736816400,
+        "value": -0.0267
+      },
+      {
+        "time": 1736820000,
+        "value": -0.0532
+      },
+      {
+        "time": 1736823600,
+        "value": -0.0693
+      },
+      {
+        "time": 1736827200,
+        "value": -0.0735
+      },
+      {
+        "time": 1736830800,
+        "value": -0.0735
+      },
+      {
+        "time": 1736834400,
+        "value": -0.0735
+      },
+      {
+        "time": 1736838000,
+        "value": -0.0735
+      },
+      {
+        "time": 1736841600,
+        "value": -0.07
+      },
+      {
+        "time": 1736845200,
+        "value": -0.0485
+      },
+      {
+        "time": 1736848800,
+        "value": -0.0502
+      },
+      {
+        "time": 1736852400,
+        "value": -0.0509
+      },
+      {
+        "time": 1736856000,
+        "value": -0.0676
+      },
+      {
+        "time": 1736859600,
+        "value": -0.0782
+      },
+      {
+        "time": 1736863200,
+        "value": -0.0824
+      },
+      {
+        "time": 1736866800,
+        "value": -0.0824
+      },
+      {
+        "time": 1736870400,
+        "value": -0.0845
+      },
+      {
+        "time": 1736874000,
+        "value": -0.0847
+      },
+      {
+        "time": 1736877600,
+        "value": -0.1022
+      },
+      {
+        "time": 1736881200,
+        "value": -0.15
+      },
+      {
+        "time": 1736884800,
+        "value": -0.15
+      },
+      {
+        "time": 1736888400,
+        "value": -0.1555
+      },
+      {
+        "time": 1736892000,
+        "value": -0.1719
+      },
+      {
+        "time": 1736895600,
+        "value": -0.1879
+      },
+      {
+        "time": 1736899200,
+        "value": -0.1922
+      },
+      {
+        "time": 1736902800,
+        "value": -0.1922
+      },
+      {
+        "time": 1736906400,
+        "value": -0.1922
+      },
+      {
+        "time": 1736910000,
+        "value": -0.1922
+      },
+      {
+        "time": 1736913600,
+        "value": -0.1922
+      },
+      {
+        "time": 1736917200,
+        "value": -0.1922
+      },
+      {
+        "time": 1736920800,
+        "value": -0.1922
+      },
+      {
+        "time": 1736924400,
+        "value": -0.1922
+      },
+      {
+        "time": 1736928000,
+        "value": -0.1775
+      },
+      {
+        "time": 1736931600,
+        "value": -0.1604
+      },
+      {
+        "time": 1736935200,
+        "value": -0.1956
+      },
+      {
+        "time": 1736938800,
+        "value": -0.2219
+      },
+      {
+        "time": 1736942400,
+        "value": -0.2261
+      },
+      {
+        "time": 1736946000,
+        "value": -0.2261
+      },
+      {
+        "time": 1736949600,
+        "value": -0.2261
+      },
+      {
+        "time": 1736953200,
+        "value": -0.2261
+      },
+      {
+        "time": 1736956800,
+        "value": -0.2261
+      },
+      {
+        "time": 1736960400,
+        "value": -0.2261
+      },
+      {
+        "time": 1736964000,
+        "value": -0.2261
+      },
+      {
+        "time": 1736967600,
+        "value": -0.2035
+      },
+      {
+        "time": 1736971200,
+        "value": -0.1981
+      },
+      {
+        "time": 1736974800,
+        "value": -0.2061
+      },
+      {
+        "time": 1736978400,
+        "value": -0.2249
+      },
+      {
+        "time": 1736982000,
+        "value": -0.2649
+      }
+    ],
+    "markers": [
+      {
+        "time": 1736650800,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #1"
+      },
+      {
+        "time": 1736722800,
+        "position": "aboveBar",
+        "color": "#38BDF8",
+        "shape": "circle",
+        "text": "X #1 (+49.7)"
+      },
+      {
+        "time": 1736791200,
+        "position": "aboveBar",
+        "color": "#EF4444",
+        "shape": "arrowDown",
+        "text": "S #2"
+      },
+      {
+        "time": 1736798400,
+        "position": "belowBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #2 (-3.3)"
+      },
+      {
+        "time": 1736802000,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #3"
+      },
+      {
+        "time": 1736827200,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #3 (-2.0)"
+      },
+      {
+        "time": 1736841600,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #4"
+      },
+      {
+        "time": 1736863200,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #4 (-0.9)"
+      },
+      {
+        "time": 1736870400,
+        "position": "aboveBar",
+        "color": "#EF4444",
+        "shape": "arrowDown",
+        "text": "S #5"
+      },
+      {
+        "time": 1736881200,
+        "position": "belowBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #5 (-6.8)"
+      },
+      {
+        "time": 1736888400,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #6"
+      },
+      {
+        "time": 1736899200,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #6 (-4.2)"
+      },
+      {
+        "time": 1736928000,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #7"
+      },
+      {
+        "time": 1736942400,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #7 (-3.4)"
+      },
+      {
+        "time": 1736967600,
+        "position": "belowBar",
+        "color": "#22C55E",
+        "shape": "arrowUp",
+        "text": "L #8"
+      },
+      {
+        "time": 1736982000,
+        "position": "aboveBar",
+        "color": "#F59E0B",
+        "shape": "circle",
+        "text": "X #8 (-3.9)"
+      }
+    ],
+    "trades": [
+      {
+        "trade_no": 1,
+        "side": "LONG",
+        "entry_time": "2025-01-12T03:00:00+00:00",
+        "exit_time": "2025-01-12T23:00:00+00:00",
+        "entry_price": 2069.516331,
+        "exit_price": 2119.660113,
+        "quantity": 0.01,
+        "net_pnl": 49.7249,
+        "return_pct": 2.4027,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 2,
+        "side": "SHORT",
+        "entry_time": "2025-01-13T18:00:00+00:00",
+        "exit_time": "2025-01-13T20:00:00+00:00",
+        "entry_price": 2117.541725,
+        "exit_price": 2120.395618,
+        "quantity": 0.01,
+        "net_pnl": -3.2777,
+        "return_pct": -0.1548,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 3,
+        "side": "LONG",
+        "entry_time": "2025-01-13T21:00:00+00:00",
+        "exit_time": "2025-01-14T04:00:00+00:00",
+        "entry_price": 2124.461425,
+        "exit_price": 2122.915287,
+        "quantity": 0.01,
+        "net_pnl": -1.9709,
+        "return_pct": -0.0928,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 4,
+        "side": "LONG",
+        "entry_time": "2025-01-14T08:00:00+00:00",
+        "exit_time": "2025-01-14T14:00:00+00:00",
+        "entry_price": 2125.91137,
+        "exit_price": 2125.441935,
+        "quantity": 0.01,
+        "net_pnl": -0.8946,
+        "return_pct": -0.0421,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 5,
+        "side": "SHORT",
+        "entry_time": "2025-01-14T16:00:00+00:00",
+        "exit_time": "2025-01-14T19:00:00+00:00",
+        "entry_price": 2120.008178,
+        "exit_price": 2126.376745,
+        "quantity": 0.01,
+        "net_pnl": -6.7932,
+        "return_pct": -0.3204,
+        "exit_reason": "STOP_LOSS"
+      },
+      {
+        "trade_no": 6,
+        "side": "LONG",
+        "entry_time": "2025-01-14T21:00:00+00:00",
+        "exit_time": "2025-01-15T00:00:00+00:00",
+        "entry_price": 2128.455224,
+        "exit_price": 2124.639115,
+        "quantity": 0.01,
+        "net_pnl": -4.2414,
+        "return_pct": -0.1993,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 7,
+        "side": "LONG",
+        "entry_time": "2025-01-15T08:00:00+00:00",
+        "exit_time": "2025-01-15T12:00:00+00:00",
+        "entry_price": 2125.273506,
+        "exit_price": 2122.28445,
+        "quantity": 0.01,
+        "net_pnl": -3.4138,
+        "return_pct": -0.1606,
+        "exit_reason": "STRATEGY_EXIT"
+      },
+      {
+        "trade_no": 8,
+        "side": "LONG",
+        "entry_time": "2025-01-15T19:00:00+00:00",
+        "exit_time": "2025-01-15T23:00:00+00:00",
+        "entry_price": 2126.332512,
+        "exit_price": 2122.857193,
+        "quantity": 0.01,
+        "net_pnl": -3.9002,
+        "return_pct": -0.1834,
+        "exit_reason": "END_OF_TEST"
+      }
+    ],
+    "decision_log": [
+      {
+        "bar_index": 143,
+        "time": "2025-01-11T23:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 144,
+        "time": "2025-01-12T00:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 145,
+        "time": "2025-01-12T01:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 146,
+        "time": "2025-01-12T02:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 147,
+        "time": "2025-01-12T03:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 148,
+        "time": "2025-01-12T04:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 149,
+        "time": "2025-01-12T05:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 150,
+        "time": "2025-01-12T06:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 151,
+        "time": "2025-01-12T07:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 152,
+        "time": "2025-01-12T08:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 153,
+        "time": "2025-01-12T09:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 154,
+        "time": "2025-01-12T10:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 155,
+        "time": "2025-01-12T11:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 156,
+        "time": "2025-01-12T12:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 157,
+        "time": "2025-01-12T13:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 158,
+        "time": "2025-01-12T14:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 159,
+        "time": "2025-01-12T15:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 160,
+        "time": "2025-01-12T16:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 161,
+        "time": "2025-01-12T17:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 162,
+        "time": "2025-01-12T18:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 163,
+        "time": "2025-01-12T19:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 164,
+        "time": "2025-01-12T20:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 165,
+        "time": "2025-01-12T21:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 166,
+        "time": "2025-01-12T22:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "momentum_macd",
+        "position_side": "LONG",
+        "action": "DELEGATE_EXIT_LONG"
+      },
+      {
+        "bar_index": 167,
+        "time": "2025-01-12T23:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 168,
+        "time": "2025-01-13T00:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 169,
+        "time": "2025-01-13T01:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 170,
+        "time": "2025-01-13T02:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 171,
+        "time": "2025-01-13T03:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 172,
+        "time": "2025-01-13T04:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 173,
+        "time": "2025-01-13T05:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 174,
+        "time": "2025-01-13T06:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 175,
+        "time": "2025-01-13T07:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 176,
+        "time": "2025-01-13T08:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 177,
+        "time": "2025-01-13T09:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 178,
+        "time": "2025-01-13T10:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 179,
+        "time": "2025-01-13T11:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 180,
+        "time": "2025-01-13T12:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 181,
+        "time": "2025-01-13T13:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 182,
+        "time": "2025-01-13T14:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 183,
+        "time": "2025-01-13T15:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 184,
+        "time": "2025-01-13T16:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 185,
+        "time": "2025-01-13T17:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_SHORT"
+      },
+      {
+        "bar_index": 186,
+        "time": "2025-01-13T18:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 187,
+        "time": "2025-01-13T19:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "DELEGATE_EXIT_SHORT"
+      },
+      {
+        "bar_index": 188,
+        "time": "2025-01-13T20:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 189,
+        "time": "2025-01-13T21:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 190,
+        "time": "2025-01-13T22:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 191,
+        "time": "2025-01-13T23:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 192,
+        "time": "2025-01-14T00:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 193,
+        "time": "2025-01-14T01:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 194,
+        "time": "2025-01-14T02:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 195,
+        "time": "2025-01-14T03:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_OWNER_EXIT_EXIT_LONG"
+      },
+      {
+        "bar_index": 196,
+        "time": "2025-01-14T04:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 197,
+        "time": "2025-01-14T05:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 198,
+        "time": "2025-01-14T06:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 199,
+        "time": "2025-01-14T07:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 200,
+        "time": "2025-01-14T08:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 201,
+        "time": "2025-01-14T09:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 202,
+        "time": "2025-01-14T10:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 203,
+        "time": "2025-01-14T11:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 204,
+        "time": "2025-01-14T12:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_UNTIL_EXIT"
+      },
+      {
+        "bar_index": 205,
+        "time": "2025-01-14T13:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD_OWNER_EXIT_EXIT_LONG"
+      },
+      {
+        "bar_index": 206,
+        "time": "2025-01-14T14:00:00+00:00",
+        "stable_regime": "BULL_TREND",
+        "target_candidate_id": "momentum_macd",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 207,
+        "time": "2025-01-14T15:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_SHORT"
+      },
+      {
+        "bar_index": 208,
+        "time": "2025-01-14T16:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 209,
+        "time": "2025-01-14T17:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 210,
+        "time": "2025-01-14T18:00:00+00:00",
+        "stable_regime": "BEAR_TREND",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "SHORT",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 211,
+        "time": "2025-01-14T19:00:00+00:00",
+        "stable_regime": "BEAR_TREND",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 212,
+        "time": "2025-01-14T20:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 213,
+        "time": "2025-01-14T21:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 214,
+        "time": "2025-01-14T22:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 215,
+        "time": "2025-01-14T23:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "DELEGATE_EXIT_LONG"
+      },
+      {
+        "bar_index": 216,
+        "time": "2025-01-15T00:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 217,
+        "time": "2025-01-15T01:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 218,
+        "time": "2025-01-15T02:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 219,
+        "time": "2025-01-15T03:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 220,
+        "time": "2025-01-15T04:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 221,
+        "time": "2025-01-15T05:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 222,
+        "time": "2025-01-15T06:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 223,
+        "time": "2025-01-15T07:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 224,
+        "time": "2025-01-15T08:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 225,
+        "time": "2025-01-15T09:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 226,
+        "time": "2025-01-15T10:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 227,
+        "time": "2025-01-15T11:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "DELEGATE_EXIT_LONG"
+      },
+      {
+        "bar_index": 228,
+        "time": "2025-01-15T12:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 229,
+        "time": "2025-01-15T13:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 230,
+        "time": "2025-01-15T14:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 231,
+        "time": "2025-01-15T15:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 232,
+        "time": "2025-01-15T16:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 233,
+        "time": "2025-01-15T17:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "NONE",
+        "position_side": "FLAT",
+        "action": "SCAN"
+      },
+      {
+        "bar_index": 234,
+        "time": "2025-01-15T18:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "FLAT",
+        "action": "ENTRY_LONG"
+      },
+      {
+        "bar_index": 235,
+        "time": "2025-01-15T19:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 236,
+        "time": "2025-01-15T20:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 237,
+        "time": "2025-01-15T21:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      },
+      {
+        "bar_index": 238,
+        "time": "2025-01-15T22:00:00+00:00",
+        "stable_regime": "SIDEWAYS_RANGE",
+        "target_candidate_id": "scalp_vwap_ema",
+        "owner_candidate_id": "scalp_vwap_ema",
+        "position_side": "LONG",
+        "action": "HOLD"
+      }
+    ]
+  }
+}

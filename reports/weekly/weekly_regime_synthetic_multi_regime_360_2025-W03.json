@@ -278,7 +278,7 @@
   "json_path": "D:\\Work\\Quant\\quant_backtester\\reports\\weekly\\weekly_regime_synthetic_multi_regime_360_2025-W03.json",
   "md_path": "D:\\Work\\Quant\\quant_backtester\\reports\\weekly\\weekly_regime_synthetic_multi_regime_360_2025-W03.md",
   "metadata": {
-    "generated_at": "2026-12-11T09:32:49.335835+00:00",
+    "generated_at": "2026-12-22T14:15:58.241641+00:00",
     "days": 5,
     "transition_policy": "HOLD_UNTIL_EXIT",
     "counterfactual_preset": "core_7",

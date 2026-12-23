@@ -318,4 +318,101 @@ def create_app(adapter: QuantWebAdapter | None = None) -> Flask:
             }
         )
 
+    # ------------------------------------------------------------------
+    # Auto-Trading Bot (MT5 / Paper) REST API
+    # ------------------------------------------------------------------
+
+    @app.get("/api/bot/status")
+    def api_bot_status() -> Any:
+        try:
+            return jsonify({"ok": True, "data": svc.bot_status()})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.get("/api/bot/config")
+    def api_bot_get_config() -> Any:
+        try:
+            return jsonify({"ok": True, "config": svc.bot_get_config()})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.post("/api/bot/config")
+    def api_bot_save_config() -> Any:
+        payload = request.get_json(silent=True) or {}
+        try:
+            cfg = svc.bot_save_config(payload)
+            return jsonify({"ok": True, "config": cfg})
+        except (ValueError, RuntimeError, TypeError, KeyError) as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.post("/api/bot/start")
+    def api_bot_start() -> Any:
+        try:
+            res = svc.bot_start()
+            return jsonify({"ok": True, "data": res})
+        except Exception as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+
+    @app.post("/api/bot/stop")
+    def api_bot_stop() -> Any:
+        payload = request.get_json(silent=True) or {}
+        try:
+            res = svc.bot_stop(soft=bool(payload.get("soft", False)))
+            return jsonify({"ok": True, "data": res})
+        except (ValueError, RuntimeError, TypeError) as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.post("/api/bot/kill-switch")
+    def api_bot_kill_switch() -> Any:
+        payload = request.get_json(silent=True) or {}
+        reason = str(payload.get("reason") or "MANUAL_KILL_SWITCH")
+        try:
+            res = svc.bot_kill_switch(reason=reason)
+            return jsonify({"ok": True, "data": res})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.post("/api/bot/run-once")
+    def api_bot_run_once() -> Any:
+        try:
+            res = svc.bot_run_once()
+            return jsonify({"ok": True, "data": res})
+        except (ValueError, RuntimeError, TypeError, KeyError) as exc:
+            return _json_error(str(exc), 400, type(exc).__name__)
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.get("/api/bot/logs")
+    def api_bot_logs() -> Any:
+        try:
+            limit = int(request.args.get("limit", 60))
+        except (ValueError, TypeError):
+            limit = 60
+        try:
+            return jsonify({"ok": True, "logs": svc.bot_logs(limit=limit)})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.get("/api/bot/trades")
+    def api_bot_trades() -> Any:
+        try:
+            limit = int(request.args.get("limit", 50))
+        except (ValueError, TypeError):
+            limit = 50
+        try:
+            return jsonify({"ok": True, "trades": svc.bot_trades(limit=limit)})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
+    @app.get("/api/bot/health")
+    def api_bot_health() -> Any:
+        try:
+            return jsonify({"ok": True, "data": svc.bot_health()})
+        except Exception as exc:
+            return _json_error(str(exc), 500, type(exc).__name__)
+
     return app

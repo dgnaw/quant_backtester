@@ -7,3 +7,5 @@ output/
 examples/sample_ohlc.csv
 reports/news/telegram_config.json
 reports/news/last_telegram_alert.json
+reports/bot/
+reports/live_bot/

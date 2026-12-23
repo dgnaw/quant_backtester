@@ -54,6 +54,7 @@ from .cloud_signal import format_telegram_signal_message, send_telegram_message
 from .data_sources import DatasetStore
 from .mt5_updater import run_mt5_update_bridge
 from .news_service import XauNewsService
+from ..live_bot.runner import AutoBotRunner
 
 _STRATEGY_FAMILIES: dict[str, tuple[str, str]] = {
     "ema_trend": ("TREND", "EMA Crossover + ADX Trend Following"),
@@ -454,6 +455,7 @@ class QuantWebAdapter:
         policies_dir: Path | str | None = None,
         news_dir: Path | str | None = None,
         weekly_dir: Path | str | None = None,
+        bot_dir: Path | str | None = None,
     ) -> None:
         self.datasets = dataset_store or DatasetStore()
         self._service = BacktestService()
@@ -474,7 +476,13 @@ class QuantWebAdapter:
             if weekly_dir is not None
             else Path(__file__).resolve().parents[1] / "reports" / "weekly"
         )
+        self._bot_dir: Path = (
+            Path(bot_dir)
+            if bot_dir is not None
+            else Path(__file__).resolve().parents[1] / "reports" / "bot"
+        )
         self.news = XauNewsService(news_dir=news_dir)
+        self.bot = AutoBotRunner(self, bot_dir=self._bot_dir)
         self._load_persisted_history()
 
     def _load_persisted_history(self) -> None:
@@ -1828,3 +1836,37 @@ class QuantWebAdapter:
             return {"sent": True, "error": None}
         except Exception as exc:
             return {"sent": False, "error": str(exc)}
+
+    # ------------------------------------------------------------------
+    # Auto-Trading Bot (MT5 / Paper) Passthrough API
+    # ------------------------------------------------------------------
+
+    def bot_status(self) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.get_status())
+
+    def bot_get_config(self) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.get_config())
+
+    def bot_save_config(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.save_config(payload))
+
+    def bot_start(self) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.start())
+
+    def bot_stop(self, soft: bool = False) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.stop(soft=soft))
+
+    def bot_kill_switch(self, reason: str = "MANUAL_KILL_SWITCH") -> dict[str, Any]:
+        return sanitize_for_json(self.bot.kill_switch(reason=reason))
+
+    def bot_run_once(self) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.run_once())
+
+    def bot_logs(self, limit: int = 60) -> list[dict[str, Any]]:
+        return sanitize_for_json(self.bot.get_logs(limit=limit))
+
+    def bot_trades(self, limit: int = 50) -> list[dict[str, Any]]:
+        return sanitize_for_json(self.bot.get_paper_trades(limit=limit))
+
+    def bot_health(self) -> dict[str, Any]:
+        return sanitize_for_json(self.bot.check_mt5_health())

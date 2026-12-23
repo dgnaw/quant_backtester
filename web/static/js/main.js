@@ -2,6 +2,7 @@
  * QuantBacktester Pro — Main SPA Controller & Router
  */
 import { apiGet, apiPost, apiUploadCsv, escHtml, renderIcons } from "./api.js";
+import { mountAutoBot, updateBotNavPill } from "./views/auto_bot.js";
 import { mountBacktestLab } from "./views/backtest_lab.js";
 import { mountHistory } from "./views/history.js";
 import { mountLiveSignal } from "./views/live_signal.js";
@@ -29,6 +30,11 @@ const ROUTES = {
     title: "Live Signal Monitor (Đánh Tay)",
     subtitle: "Quét cây nến đóng gần nhất để báo kèo BUY / SELL / CASH kèm mức Entry, SL, TP tham khảo",
     mount: mountLiveSignal,
+  },
+  "auto-bot": {
+    title: "Auto-Trading Bot (MT5 Cent)",
+    subtitle: "Tự động vào/đóng lệnh theo PolicyMap + Meta-ML + 7 Lớp Khóa An Toàn (Bật/Tắt chủ động)",
+    mount: mountAutoBot,
   },
   strategies: {
     title: "Thư Viện 15 Chiến Lược Built-In",
@@ -160,6 +166,11 @@ async function bootstrap() {
     }
     renderDatasetDropdown();
     await refreshHistoryCount();
+    apiGet("/api/bot/status")
+      .then((resp) => {
+        if (resp?.data) updateBotNavPill(resp.data);
+      })
+      .catch(() => {});
   } catch (err) {
     toast(`Lỗi khởi tạo: ${err.message}`, "error");
   } finally {

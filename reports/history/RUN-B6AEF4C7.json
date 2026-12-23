@@ -1,0 +1,1209 @@
+{
+  "run_id": "RUN-B6AEF4C7",
+  "run_type": "WALK_FORWARD",
+  "title": "Walk-Forward ROLLING (2 folds) @ synthetic_multi_regime_360",
+  "created_at": "2026-12-22T14:15:43.167783+00:00",
+  "summary": {
+    "status": "PASS",
+    "total_return_pct": 0.45889448336899896,
+    "sharpe_annual": 22.488907152117893,
+    "max_drawdown_pct": -0.23838127794434394,
+    "folds_completed": 2
+  },
+  "payload": {
+    "dataset_id": "synthetic_multi_regime_360",
+    "status": "PASS",
+    "mode": "ROLLING",
+    "preset": "core_7",
+    "duration_ms": 16258.52,
+    "messages": [],
+    "stitched_oos_metrics": {
+      "initial_balance": 10000.0,
+      "final_equity": 10045.8894483369,
+      "total_return_pct": 0.45889448336899896,
+      "max_drawdown_pct": -0.23838127794434394,
+      "sharpe_annual": 22.488907152117893,
+      "total_trades": 16,
+      "wins": 9,
+      "losses": 7,
+      "win_rate_pct": 56.25,
+      "profit_factor": 1.974555361991994,
+      "expectancy_cash_per_trade": 2.865666246736565,
+      "final_balance": 10045.8894483369,
+      "total_deposits": 0.0,
+      "total_withdrawals": 0.0,
+      "net_external_cash_flow": 0.0,
+      "net_trading_profit": 45.88944833690039,
+      "accounting_reconciled": false,
+      "twr_total_return_pct": 0.45889448336904337,
+      "cagr_pct": 151.68674728239247,
+      "bars_per_year": 24192,
+      "risk_free_rate_annual": 0.0,
+      "volatility_annual": 0.041081113299212824,
+      "downside_deviation_annual": 0.02273700524952447,
+      "sharpe_is_valid": true,
+      "sortino_annual": 40.632850832936974,
+      "calmar_ratio": 636.3198846421468,
+      "return_skewness": 0.6410766445484466,
+      "return_kurtosis": 1.1824851556834242,
+      "return_excess_kurtosis": 1.1824851556834242,
+      "tail_ratio": 1.5066861055426648,
+      "max_drawdown_depth_pct": 0.23838127794434394,
+      "max_drawdown_amount": 23.880088326142868,
+      "avg_drawdown_pct": -0.06679324639128907,
+      "avg_episode_drawdown_pct": -0.07188481611449693,
+      "max_drawdown_duration_bars": 31,
+      "max_drawdown_duration_time": "1 days 07:00:00",
+      "ulcer_index": 0.09476614315281971,
+      "recovery_factor": 1.9216615830797679,
+      "drawdown_episodes_count": 10,
+      "breakevens": 0,
+      "loss_rate_pct": 43.75,
+      "breakeven_rate_pct": 0.0,
+      "gross_profit_factor": 3.405915295669566,
+      "avg_win": 10.322048162412743,
+      "avg_loss": -6.721110501989949,
+      "payoff_ratio": 1.5357652815493288,
+      "largest_win": 23.70279266527964,
+      "largest_loss": -10.65621792820486,
+      "max_consecutive_wins": 6,
+      "max_consecutive_losses": 3,
+      "total_gross_pnl": 78.58641973282283,
+      "total_net_pnl": 45.85065994778504,
+      "total_fees": 32.7357597850378,
+      "total_slippage_cost": 10.254172693770215,
+      "cost_drag": 32.73575978503779,
+      "cost_drag_pct": 41.65574649708237,
+      "valid_r_trades": 16,
+      "r_coverage_pct": 100.0,
+      "average_r": 0.2000314400956134,
+      "expectancy_r": 0.2000314400956134,
+      "r_win_avg": 0.8800900017223191,
+      "r_loss_avg": -0.6743295677101511,
+      "sqn": 0.9699433619166167,
+      "empirical_r_multiple": 0.4263679708714973,
+      "sqn_cash_proxy": 1.1818763206872758,
+      "long_trades": 13,
+      "short_trades": 3,
+      "long_win_rate_pct": 61.53846153846154,
+      "short_win_rate_pct": 33.33333333333333,
+      "long_net_pnl": 52.35683129559418,
+      "short_net_pnl": -6.506171347809145,
+      "avg_holding_bars": 4.8125,
+      "avg_winner_holding_bars": 5.666666666666667,
+      "avg_loser_holding_bars": 3.7142857142857144,
+      "benchmark_total_return_pct": null,
+      "benchmark_cagr_pct": null,
+      "benchmark_max_drawdown_pct": null,
+      "benchmark_sharpe_annual": null,
+      "benchmark_volatility_annual": null,
+      "active_return_pct": null,
+      "beta": null,
+      "alpha_annual_pct": null,
+      "tracking_error_annual": null,
+      "information_ratio": null,
+      "up_capture_pct": null,
+      "down_capture_pct": null
+    },
+    "stitched_oos_equity": [
+      {
+        "time": 1736445600,
+        "value": 10001.7656
+      },
+      {
+        "time": 1736449200,
+        "value": 10000.4184
+      },
+      {
+        "time": 1736452800,
+        "value": 10007.1434
+      },
+      {
+        "time": 1736456400,
+        "value": 10009.5467
+      },
+      {
+        "time": 1736460000,
+        "value": 10009.5467
+      },
+      {
+        "time": 1736463600,
+        "value": 10009.5467
+      },
+      {
+        "time": 1736467200,
+        "value": 10002.6122
+      },
+      {
+        "time": 1736470800,
+        "value": 9998.8905
+      },
+      {
+        "time": 1736474400,
+        "value": 9998.8905
+      },
+      {
+        "time": 1736478000,
+        "value": 9998.8905
+      },
+      {
+        "time": 1736481600,
+        "value": 9998.8905
+      },
+      {
+        "time": 1736485200,
+        "value": 9998.8905
+      },
+      {
+        "time": 1736488800,
+        "value": 9998.8905
+      },
+      {
+        "time": 1736492400,
+        "value": 10000.2499
+      },
+      {
+        "time": 1736496000,
+        "value": 9998.713
+      },
+      {
+        "time": 1736499600,
+        "value": 10001.1706
+      },
+      {
+        "time": 1736503200,
+        "value": 10004.0966
+      },
+      {
+        "time": 1736506800,
+        "value": 10007.9723
+      },
+      {
+        "time": 1736510400,
+        "value": 10015.1005
+      },
+      {
+        "time": 1736514000,
+        "value": 10014.3494
+      },
+      {
+        "time": 1736517600,
+        "value": 10017.6023
+      },
+      {
+        "time": 1736521200,
+        "value": 10017.6023
+      },
+      {
+        "time": 1736524800,
+        "value": 10017.6023
+      },
+      {
+        "time": 1736528400,
+        "value": 10017.6023
+      },
+      {
+        "time": 1736532000,
+        "value": 10017.6023
+      },
+      {
+        "time": 1736535600,
+        "value": 10015.8592
+      },
+      {
+        "time": 1736539200,
+        "value": 10015.7851
+      },
+      {
+        "time": 1736542800,
+        "value": 10010.6343
+      },
+      {
+        "time": 1736546400,
+        "value": 10007.1119
+      },
+      {
+        "time": 1736550000,
+        "value": 10004.2384
+      },
+      {
+        "time": 1736553600,
+        "value": 10004.5883
+      },
+      {
+        "time": 1736557200,
+        "value": 10003.7569
+      },
+      {
+        "time": 1736560800,
+        "value": 10005.5864
+      },
+      {
+        "time": 1736564400,
+        "value": 10001.7602
+      },
+      {
+        "time": 1736568000,
+        "value": 10000.3519
+      },
+      {
+        "time": 1736571600,
+        "value": 10000.3519
+      },
+      {
+        "time": 1736575200,
+        "value": 9996.7114
+      },
+      {
+        "time": 1736578800,
+        "value": 9995.1323
+      },
+      {
+        "time": 1736582400,
+        "value": 9993.7222
+      },
+      {
+        "time": 1736586000,
+        "value": 10002.5931
+      },
+      {
+        "time": 1736589600,
+        "value": 9999.3349
+      },
+      {
+        "time": 1736593200,
+        "value": 10000.2328
+      },
+      {
+        "time": 1736596800,
+        "value": 10003.5441
+      },
+      {
+        "time": 1736600400,
+        "value": 10011.5717
+      },
+      {
+        "time": 1736604000,
+        "value": 10012.315
+      },
+      {
+        "time": 1736607600,
+        "value": 10012.315
+      },
+      {
+        "time": 1736611200,
+        "value": 10012.315
+      },
+      {
+        "time": 1736614800,
+        "value": 10014.5077
+      },
+      {
+        "time": 1736618400,
+        "value": 10015.3787
+      },
+      {
+        "time": 1736622000,
+        "value": 10017.0737
+      },
+      {
+        "time": 1736625600,
+        "value": 10014.5491
+      },
+      {
+        "time": 1736629200,
+        "value": 10015.8893
+      },
+      {
+        "time": 1736632800,
+        "value": 10017.1336
+      },
+      {
+        "time": 1736636400,
+        "value": 10021.1585
+      },
+      {
+        "time": 1736640000,
+        "value": 10019.9783
+      },
+      {
+        "time": 1736643600,
+        "value": 10023.7316
+      },
+      {
+        "time": 1736647200,
+        "value": 10029.207
+      },
+      {
+        "time": 1736650800,
+        "value": 10030.4368
+      },
+      {
+        "time": 1736654400,
+        "value": 10033.7827
+      },
+      {
+        "time": 1736658000,
+        "value": 10034.6593
+      },
+      {
+        "time": 1736661600,
+        "value": 10034.6593
+      },
+      {
+        "time": 1736665200,
+        "value": 10034.6593
+      },
+      {
+        "time": 1736668800,
+        "value": 10034.6593
+      },
+      {
+        "time": 1736672400,
+        "value": 10034.6593
+      },
+      {
+        "time": 1736676000,
+        "value": 10034.6593
+      },
+      {
+        "time": 1736679600,
+        "value": 10040.7138
+      },
+      {
+        "time": 1736683200,
+        "value": 10044.1877
+      },
+      {
+        "time": 1736686800,
+        "value": 10043.7417
+      },
+      {
+        "time": 1736690400,
+        "value": 10042.1039
+      },
+      {
+        "time": 1736694000,
+        "value": 10048.3253
+      },
+      {
+        "time": 1736697600,
+        "value": 10051.3792
+      },
+      {
+        "time": 1736701200,
+        "value": 10055.1748
+      },
+      {
+        "time": 1736704800,
+        "value": 10051.3801
+      },
+      {
+        "time": 1736708400,
+        "value": 10056.7017
+      },
+      {
+        "time": 1736712000,
+        "value": 10060.4096
+      },
+      {
+        "time": 1736715600,
+        "value": 10058.7785
+      },
+      {
+        "time": 1736719200,
+        "value": 10059.3272
+      },
+      {
+        "time": 1736722800,
+        "value": 10062.3844
+      },
+      {
+        "time": 1736726400,
+        "value": 10063.0339
+      },
+      {
+        "time": 1736730000,
+        "value": 10061.926
+      },
+      {
+        "time": 1736733600,
+        "value": 10060.0869
+      },
+      {
+        "time": 1736737200,
+        "value": 10057.8286
+      },
+      {
+        "time": 1736740800,
+        "value": 10056.473
+      },
+      {
+        "time": 1736744400,
+        "value": 10057.4532
+      },
+      {
+        "time": 1736748000,
+        "value": 10055.4453
+      },
+      {
+        "time": 1736751600,
+        "value": 10057.3827
+      },
+      {
+        "time": 1736755200,
+        "value": 10060.3969
+      },
+      {
+        "time": 1736758800,
+        "value": 10063.4201
+      },
+      {
+        "time": 1736762400,
+        "value": 10064.9503
+      },
+      {
+        "time": 1736766000,
+        "value": 10063.8967
+      },
+      {
+        "time": 1736769600,
+        "value": 10063.8242
+      },
+      {
+        "time": 1736773200,
+        "value": 10063.9349
+      },
+      {
+        "time": 1736776800,
+        "value": 10059.9335
+      },
+      {
+        "time": 1736780400,
+        "value": 10058.4443
+      },
+      {
+        "time": 1736784000,
+        "value": 10058.4443
+      },
+      {
+        "time": 1736787600,
+        "value": 10058.4443
+      },
+      {
+        "time": 1736791200,
+        "value": 10056.6474
+      },
+      {
+        "time": 1736794800,
+        "value": 10054.5184
+      },
+      {
+        "time": 1736798400,
+        "value": 10053.0289
+      },
+      {
+        "time": 1736802000,
+        "value": 10054.2056
+      },
+      {
+        "time": 1736805600,
+        "value": 10056.8855
+      },
+      {
+        "time": 1736809200,
+        "value": 10057.3974
+      },
+      {
+        "time": 1736812800,
+        "value": 10055.7863
+      },
+      {
+        "time": 1736816400,
+        "value": 10054.7075
+      },
+      {
+        "time": 1736820000,
+        "value": 10052.0281
+      },
+      {
+        "time": 1736823600,
+        "value": 10050.4113
+      },
+      {
+        "time": 1736827200,
+        "value": 10048.9202
+      },
+      {
+        "time": 1736830800,
+        "value": 10048.9202
+      },
+      {
+        "time": 1736834400,
+        "value": 10048.9202
+      },
+      {
+        "time": 1736838000,
+        "value": 10048.9202
+      },
+      {
+        "time": 1736841600,
+        "value": 10048.2003
+      },
+      {
+        "time": 1736845200,
+        "value": 10050.3742
+      },
+      {
+        "time": 1736848800,
+        "value": 10050.2028
+      },
+      {
+        "time": 1736852400,
+        "value": 10050.1276
+      },
+      {
+        "time": 1736856000,
+        "value": 10048.4511
+      },
+      {
+        "time": 1736859600,
+        "value": 10047.3824
+      },
+      {
+        "time": 1736863200,
+        "value": 10045.8894
+      },
+      {
+        "time": 1736866800,
+        "value": 10045.8894
+      },
+      {
+        "time": 1736870400,
+        "value": 10045.8894
+      },
+      {
+        "time": 1736874000,
+        "value": 10045.8894
+      }
+    ],
+    "stitched_oos_drawdown": [
+      {
+        "time": 1736445600,
+        "value": -0.0
+      },
+      {
+        "time": 1736449200,
+        "value": -0.0135
+      },
+      {
+        "time": 1736452800,
+        "value": -0.0
+      },
+      {
+        "time": 1736456400,
+        "value": -0.0
+      },
+      {
+        "time": 1736460000,
+        "value": -0.0
+      },
+      {
+        "time": 1736463600,
+        "value": -0.0
+      },
+      {
+        "time": 1736467200,
+        "value": -0.0693
+      },
+      {
+        "time": 1736470800,
+        "value": -0.1065
+      },
+      {
+        "time": 1736474400,
+        "value": -0.1065
+      },
+      {
+        "time": 1736478000,
+        "value": -0.1065
+      },
+      {
+        "time": 1736481600,
+        "value": -0.1065
+      },
+      {
+        "time": 1736485200,
+        "value": -0.1065
+      },
+      {
+        "time": 1736488800,
+        "value": -0.1065
+      },
+      {
+        "time": 1736492400,
+        "value": -0.0929
+      },
+      {
+        "time": 1736496000,
+        "value": -0.1082
+      },
+      {
+        "time": 1736499600,
+        "value": -0.0837
+      },
+      {
+        "time": 1736503200,
+        "value": -0.0544
+      },
+      {
+        "time": 1736506800,
+        "value": -0.0157
+      },
+      {
+        "time": 1736510400,
+        "value": -0.0
+      },
+      {
+        "time": 1736514000,
+        "value": -0.0075
+      },
+      {
+        "time": 1736517600,
+        "value": -0.0
+      },
+      {
+        "time": 1736521200,
+        "value": -0.0
+      },
+      {
+        "time": 1736524800,
+        "value": -0.0
+      },
+      {
+        "time": 1736528400,
+        "value": -0.0
+      },
+      {
+        "time": 1736532000,
+        "value": -0.0
+      },
+      {
+        "time": 1736535600,
+        "value": -0.0174
+      },
+      {
+        "time": 1736539200,
+        "value": -0.0181
+      },
+      {
+        "time": 1736542800,
+        "value": -0.0696
+      },
+      {
+        "time": 1736546400,
+        "value": -0.1047
+      },
+      {
+        "time": 1736550000,
+        "value": -0.1334
+      },
+      {
+        "time": 1736553600,
+        "value": -0.1299
+      },
+      {
+        "time": 1736557200,
+        "value": -0.1382
+      },
+      {
+        "time": 1736560800,
+        "value": -0.1199
+      },
+      {
+        "time": 1736564400,
+        "value": -0.1581
+      },
+      {
+        "time": 1736568000,
+        "value": -0.1722
+      },
+      {
+        "time": 1736571600,
+        "value": -0.1722
+      },
+      {
+        "time": 1736575200,
+        "value": -0.2085
+      },
+      {
+        "time": 1736578800,
+        "value": -0.2243
+      },
+      {
+        "time": 1736582400,
+        "value": -0.2384
+      },
+      {
+        "time": 1736586000,
+        "value": -0.1498
+      },
+      {
+        "time": 1736589600,
+        "value": -0.1824
+      },
+      {
+        "time": 1736593200,
+        "value": -0.1734
+      },
+      {
+        "time": 1736596800,
+        "value": -0.1403
+      },
+      {
+        "time": 1736600400,
+        "value": -0.0602
+      },
+      {
+        "time": 1736604000,
+        "value": -0.0528
+      },
+      {
+        "time": 1736607600,
+        "value": -0.0528
+      },
+      {
+        "time": 1736611200,
+        "value": -0.0528
+      },
+      {
+        "time": 1736614800,
+        "value": -0.0309
+      },
+      {
+        "time": 1736618400,
+        "value": -0.0222
+      },
+      {
+        "time": 1736622000,
+        "value": -0.0053
+      },
+      {
+        "time": 1736625600,
+        "value": -0.0305
+      },
+      {
+        "time": 1736629200,
+        "value": -0.0171
+      },
+      {
+        "time": 1736632800,
+        "value": -0.0047
+      },
+      {
+        "time": 1736636400,
+        "value": -0.0
+      },
+      {
+        "time": 1736640000,
+        "value": -0.0118
+      },
+      {
+        "time": 1736643600,
+        "value": -0.0
+      },
+      {
+        "time": 1736647200,
+        "value": -0.0
+      },
+      {
+        "time": 1736650800,
+        "value": -0.0
+      },
+      {
+        "time": 1736654400,
+        "value": -0.0
+      },
+      {
+        "time": 1736658000,
+        "value": -0.0
+      },
+      {
+        "time": 1736661600,
+        "value": -0.0
+      },
+      {
+        "time": 1736665200,
+        "value": -0.0
+      },
+      {
+        "time": 1736668800,
+        "value": -0.0
+      },
+      {
+        "time": 1736672400,
+        "value": -0.0
+      },
+      {
+        "time": 1736676000,
+        "value": -0.0
+      },
+      {
+        "time": 1736679600,
+        "value": -0.0
+      },
+      {
+        "time": 1736683200,
+        "value": -0.0
+      },
+      {
+        "time": 1736686800,
+        "value": -0.0044
+      },
+      {
+        "time": 1736690400,
+        "value": -0.0207
+      },
+      {
+        "time": 1736694000,
+        "value": -0.0
+      },
+      {
+        "time": 1736697600,
+        "value": -0.0
+      },
+      {
+        "time": 1736701200,
+        "value": -0.0
+      },
+      {
+        "time": 1736704800,
+        "value": -0.0377
+      },
+      {
+        "time": 1736708400,
+        "value": -0.0
+      },
+      {
+        "time": 1736712000,
+        "value": -0.0
+      },
+      {
+        "time": 1736715600,
+        "value": -0.0162
+      },
+      {
+        "time": 1736719200,
+        "value": -0.0108
+      },
+      {
+        "time": 1736722800,
+        "value": -0.0
+      },
+      {
+        "time": 1736726400,
+        "value": -0.0
+      },
+      {
+        "time": 1736730000,
+        "value": -0.011
+      },
+      {
+        "time": 1736733600,
+        "value": -0.0293
+      },
+      {
+        "time": 1736737200,
+        "value": -0.0517
+      },
+      {
+        "time": 1736740800,
+        "value": -0.0652
+      },
+      {
+        "time": 1736744400,
+        "value": -0.0555
+      },
+      {
+        "time": 1736748000,
+        "value": -0.0754
+      },
+      {
+        "time": 1736751600,
+        "value": -0.0562
+      },
+      {
+        "time": 1736755200,
+        "value": -0.0262
+      },
+      {
+        "time": 1736758800,
+        "value": -0.0
+      },
+      {
+        "time": 1736762400,
+        "value": -0.0
+      },
+      {
+        "time": 1736766000,
+        "value": -0.0105
+      },
+      {
+        "time": 1736769600,
+        "value": -0.0112
+      },
+      {
+        "time": 1736773200,
+        "value": -0.0101
+      },
+      {
+        "time": 1736776800,
+        "value": -0.0498
+      },
+      {
+        "time": 1736780400,
+        "value": -0.0646
+      },
+      {
+        "time": 1736784000,
+        "value": -0.0646
+      },
+      {
+        "time": 1736787600,
+        "value": -0.0646
+      },
+      {
+        "time": 1736791200,
+        "value": -0.0825
+      },
+      {
+        "time": 1736794800,
+        "value": -0.1036
+      },
+      {
+        "time": 1736798400,
+        "value": -0.1184
+      },
+      {
+        "time": 1736802000,
+        "value": -0.1068
+      },
+      {
+        "time": 1736805600,
+        "value": -0.0801
+      },
+      {
+        "time": 1736809200,
+        "value": -0.075
+      },
+      {
+        "time": 1736812800,
+        "value": -0.091
+      },
+      {
+        "time": 1736816400,
+        "value": -0.1018
+      },
+      {
+        "time": 1736820000,
+        "value": -0.1284
+      },
+      {
+        "time": 1736823600,
+        "value": -0.1445
+      },
+      {
+        "time": 1736827200,
+        "value": -0.1593
+      },
+      {
+        "time": 1736830800,
+        "value": -0.1593
+      },
+      {
+        "time": 1736834400,
+        "value": -0.1593
+      },
+      {
+        "time": 1736838000,
+        "value": -0.1593
+      },
+      {
+        "time": 1736841600,
+        "value": -0.1664
+      },
+      {
+        "time": 1736845200,
+        "value": -0.1448
+      },
+      {
+        "time": 1736848800,
+        "value": -0.1465
+      },
+      {
+        "time": 1736852400,
+        "value": -0.1473
+      },
+      {
+        "time": 1736856000,
+        "value": -0.1639
+      },
+      {
+        "time": 1736859600,
+        "value": -0.1745
+      },
+      {
+        "time": 1736863200,
+        "value": -0.1894
+      },
+      {
+        "time": 1736866800,
+        "value": -0.1894
+      },
+      {
+        "time": 1736870400,
+        "value": -0.1894
+      },
+      {
+        "time": 1736874000,
+        "value": -0.1894
+      }
+    ],
+    "folds": [
+      {
+        "fold_id": 1,
+        "train_bars": 90,
+        "test_bars": 60,
+        "oos_return_pct": 0.3465933454207981,
+        "oos_max_drawdown_pct": -0.23838127794437725,
+        "oos_trades": 12,
+        "oos_sharpe_annual": 29.641899736105895
+      },
+      {
+        "fold_id": 2,
+        "train_bars": 90,
+        "test_bars": 60,
+        "oos_return_pct": 0.11191325405697228,
+        "oos_max_drawdown_pct": -0.18937822386456693,
+        "oos_trades": 4,
+        "oos_sharpe_annual": 13.220630514704919
+      }
+    ],
+    "benchmarks": [
+      {
+        "strategy_id": "trend_ema",
+        "family": "TREND",
+        "oos_return_pct": 1.0668456844759255,
+        "oos_max_drawdown_pct": -0.11405963382065121,
+        "oos_sharpe_annual": 48.10276357525343,
+        "oos_trades": 1
+      },
+      {
+        "strategy_id": "breakout_atr_vol",
+        "family": "BREAKOUT",
+        "oos_return_pct": 0.7697120406677804,
+        "oos_max_drawdown_pct": -0.2442102734184326,
+        "oos_sharpe_annual": 36.49205652803516,
+        "oos_trades": 3
+      },
+      {
+        "strategy_id": "momentum_macd",
+        "family": "MOMENTUM",
+        "oos_return_pct": 0.7186554978850568,
+        "oos_max_drawdown_pct": -0.2891570044584957,
+        "oos_sharpe_annual": 34.40107291500166,
+        "oos_trades": 4
+      },
+      {
+        "strategy_id": "REGIME_ADAPTIVE_BOT",
+        "family": "META",
+        "oos_return_pct": 0.45889448336899896,
+        "oos_max_drawdown_pct": -0.23838127794434394,
+        "oos_sharpe_annual": 22.488907152117893,
+        "oos_trades": 16
+      },
+      {
+        "strategy_id": "scalp_vwap_ema",
+        "family": "SCALPING",
+        "oos_return_pct": 0.36923922316876023,
+        "oos_max_drawdown_pct": -0.3057393426329269,
+        "oos_sharpe_annual": 18.179919473401387,
+        "oos_trades": 21
+      },
+      {
+        "strategy_id": "range_rsi_bb",
+        "family": "RANGE",
+        "oos_return_pct": 0.0,
+        "oos_max_drawdown_pct": 0.0,
+        "oos_sharpe_annual": 0.0,
+        "oos_trades": 0
+      },
+      {
+        "strategy_id": "gap_fade",
+        "family": "GAP",
+        "oos_return_pct": 0.0,
+        "oos_max_drawdown_pct": 0.0,
+        "oos_sharpe_annual": 0.0,
+        "oos_trades": 0
+      },
+      {
+        "strategy_id": "pullback_ema_rsi",
+        "family": "PULLBACK",
+        "oos_return_pct": -0.30852169195899615,
+        "oos_max_drawdown_pct": -0.30852169195896284,
+        "oos_sharpe_annual": -22.184642624041334,
+        "oos_trades": 7
+      }
+    ],
+    "policy_evolution": [
+      {
+        "fold_id": 1,
+        "regime": "BEAR_TREND",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": 2.215251310200417,
+        "reason": "SELECTED_IN_SAMPLE"
+      },
+      {
+        "fold_id": 1,
+        "regime": "BULL_TREND",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": 0.008653780915524045,
+        "reason": "FALLBACK_FROM_BULL_TREND"
+      },
+      {
+        "fold_id": 1,
+        "regime": "SIDEWAYS_RANGE",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": -0.02191408728567007,
+        "reason": "SELECTED_IN_SAMPLE"
+      },
+      {
+        "fold_id": 2,
+        "regime": "BEAR_TREND",
+        "selected_candidate_id": "breakout_atr_vol",
+        "strategy_name": "atr_volume_breakout",
+        "score": 1.0137858384539835,
+        "reason": "SELECTED_IN_SAMPLE"
+      },
+      {
+        "fold_id": 2,
+        "regime": "BULL_TREND",
+        "selected_candidate_id": "breakout_atr_vol",
+        "strategy_name": "atr_volume_breakout",
+        "score": 1.4110054239505556,
+        "reason": "SELECTED_IN_SAMPLE"
+      },
+      {
+        "fold_id": 2,
+        "regime": "SIDEWAYS_RANGE",
+        "selected_candidate_id": "scalp_vwap_ema",
+        "strategy_name": "vwap_ema_scalper",
+        "score": 1.5867660770462637,
+        "reason": "SELECTED_IN_SAMPLE"
+      }
+    ]
+  }
+}
